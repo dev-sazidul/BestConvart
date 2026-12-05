@@ -491,6 +491,313 @@ export const blogs: BlogPost[] = [
         answer: "BestConvert supports files up to 20MB and 100 pages. Once extracted, you can further optimize your new documents using our Compress PDF tool."
       }
     ]
+  },
+  {
+    slug: "how-to-merge-pdf-online-free",
+    title: "How to Merge PDF Files Online Free",
+    seoTitle: "How to Merge PDF Files Online Free | BestConvert",
+    seoDescription: "Merge PDF files online free in seconds with BestConvert. No account, no watermark, up to 25 MB / 150 pages. Works on any device.",
+    summary: "Combine several PDFs into one clean document with BestConvert. No account required, no software to install, and no watermarks added to your finished file.",
+    publishedAt: "2026-12-05",
+    readingTime: "4 min read",
+    category: "Organize",
+    author: "BestConvert Technical Team",
+    relatedTools: ["compress-pdf", "split-pdf", "pdf-to-jpg", "jpg-to-pdf"],
+    sections: [
+      {
+        heading: "Combine Multiple PDFs Into One File",
+        paragraphs: [
+          "Working with separate PDF documents slows down everyday tasks. Whether you are assembling a project proposal, combining monthly receipts, or putting together scanned forms for an application, sending five separate attachments creates confusion for the person receiving them.",
+          "With BestConvert, you can combine several PDFs into one unified file directly in your browser. There is no account registration, no desktop software to download, and no watermark stamped onto your pages. Your files are joined in the exact sequence you choose so the final PDF reads cleanly from start to finish."
+        ]
+      },
+      {
+        heading: "How to Merge PDF Files Step by Step",
+        paragraphs: [
+          "1. Go to the [Merge PDF](/merge-pdf) tool on BestConvert.",
+          "2. Upload your PDF files by clicking the file selector or dragging and dropping them straight into the upload area.",
+          "3. Drag the uploaded files up or down (or use the reorder arrows on smaller screens) to arrange them in the exact order you want.",
+          "4. Click Merge PDF and download your single combined PDF as soon as processing finishes."
+        ],
+        tip: "If your combined document ends up larger than an email or portal limit, run it through [Compress PDF](/compress-pdf) right after merging, or use [Split PDF](/split-pdf) beforehand to remove pages you do not need."
+      },
+      {
+        heading: "Why Merge PDFs?",
+        paragraphs: [
+          "Keeping related documents in a single PDF saves time for both the sender and the reviewer. Instead of asking someone to open multiple attachments in the right order, one merged file presents everything in a single continuous flow.",
+          "Common situations where merging helps include:"
+        ],
+        bulletPoints: [
+          "Combine book chapters, class notes, or multi-part reports into one structured handbook.",
+          "Group monthly invoices, expense receipts, and bank statements into a single file for accounting or tax filing.",
+          "Join separately scanned pages (such as front and back sides of an ID or signed contract) into one complete document.",
+          "Send one clean attachment instead of five or ten separate files in job applications, client proposals, or university submissions."
+        ]
+      },
+      {
+        heading: "Limits",
+        paragraphs: [
+          "BestConvert keeps merging straightforward and transparent. Every PDF is checked by its actual file contents before processing, and all uploads run in isolated temporary job folders."
+        ],
+        bulletPoints: [
+          "Price and access: 100% free with no account required and no watermarks.",
+          "File size limit: Up to 25 MB per file (and up to 100 MB total across up to 20 files per merge task).",
+          "Page limit: Up to 150 pages per PDF document.",
+          "Privacy and cleanup: Uploaded originals are removed after processing, and finished downloads are deleted automatically after about 1 hour."
+        ]
+      },
+      {
+        heading: "Merge PDF on Mobile",
+        paragraphs: [
+          "You do not need a dedicated mobile app to combine PDFs on the go. BestConvert's [Merge PDF](/merge-pdf) workspace adapts cleanly to phones, tablets, and desktop computers.",
+          "On iPhone, Android, or iPad, tap the upload button to pick PDFs from your device Files app, iCloud, or Google Drive, use the up and down arrow buttons to set the page order, and save the merged PDF directly back to your phone. After merging, you can also export pages as images with [PDF to JPG](/pdf-to-jpg) or turn photos into a PDF using [JPG to PDF](/jpg-to-pdf).",
+          "Before merging, double-check that none of your source PDFs are password-protected or damaged. If a file is locked and you have the password, clear it first with [Unlock PDF](/unlock-pdf). Keeping your source files in a clear sequence before downloading saves you from having to re-open or re-order pages in another app."
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: "Is merging PDF files free?",
+        answer: "Yes. Merging PDFs on BestConvert is completely free, with no sign-up, no subscription, and no watermarks added to your file."
+      },
+      {
+        question: "How many PDFs can I merge at once?",
+        answer: "You can merge up to 20 PDF files in a single task, with each file up to 25 MB, up to 100 MB total, and up to 150 pages per PDF."
+      },
+      {
+        question: "Is it safe to upload my PDF?",
+        answer: "Yes. Files are processed in an isolated temporary folder, original uploads are removed after processing, and finished downloads are deleted automatically after about 1 hour."
+      },
+      {
+        question: "Do I need to install software?",
+        answer: "No. Everything runs in your web browser on Windows, Mac, Linux, iOS, and Android without installing any apps or extensions."
+      }
+    ]
+  },
+  {
+    slug: "how-to-compress-pdf-online-free",
+    title: "How to Compress PDF Online Free",
+    seoTitle: "How to Compress PDF Online Free | BestConvert",
+    seoDescription: "Compress PDF online free with BestConvert. Reduce PDF file size without losing quality. No account, no watermark, up to 25 MB / 150 pages.",
+    summary: "Make a PDF smaller for email attachments, online upload portals, and messaging apps without losing readable quality. Free, no account, and no watermarks.",
+    publishedAt: "2026-12-05",
+    readingTime: "4 min read",
+    category: "Optimization",
+    author: "BestConvert Technical Team",
+    relatedTools: ["merge-pdf", "split-pdf", "pdf-to-jpg", "jpg-to-pdf"],
+    sections: [
+      {
+        heading: "Make Large PDFs Smaller Without Losing Readability",
+        paragraphs: [
+          "High-resolution scans, embedded smartphone photos, and unoptimized exports from design tools can easily turn a short document into a multi-megabyte PDF. When a file is too large, email servers bounce it and online portals reject the upload. Compressing the document first keeps your workflow moving without splitting files unnecessarily or losing essential page layout.",
+          "BestConvert helps you shrink PDF file sizes online while keeping text sharp and readable. There is no account required, no watermark added, and you can choose the compression level that best matches your document.",
+          "Different PDFs shrink by different amounts depending on what is inside them. Documents filled with high-resolution camera photos, scanned certificates, or uncompressed illustrations see the biggest reduction because image streams take up most of the file. Choosing the right profile lets you balance file weight against visual clarity without installing heavy desktop software on your computer or phone, and it works smoothly on both desktop and mobile browsers."
+        ]
+      },
+      {
+        heading: "How to Compress a PDF Step by Step",
+        paragraphs: [
+          "1. Go to the [Compress PDF](/compress-pdf) tool on BestConvert.",
+          "2. Upload your PDF by dragging and dropping it into the workspace or selecting it from your device.",
+          "3. Choose your compression level: High quality (structural cleanup), Recommended (balanced image recompression), or Smallest size (stronger reduction for photo-heavy PDFs).",
+          "4. Click Compress PDF and download your smaller PDF. The result screen shows how much space was saved."
+        ],
+        tip: "Need to hit a strict portal cap like 100 KB or 200 KB? Read our dedicated guide to [Compress under 100KB](/blog/compress-pdf-under-100kb-200kb) for step-by-step image preprocessing tips."
+      },
+      {
+        heading: "When to Compress a PDF",
+        paragraphs: [
+          "Compressing a PDF is helpful whenever file size slows down sharing or hits an upload ceiling. Smaller files upload faster on slow connections, take up less cloud storage, and open smoothly on mobile devices:"
+        ],
+        bulletPoints: [
+          "Email attachments: Keep proposals, resumes, and scanned contracts well below common 10 MB to 25 MB email attachment limits.",
+          "Job and university portals: Meet strict file size limits on application forms, scholarship portals, and government websites.",
+          "Messaging apps: Share study notes, brochures, and receipts faster on WhatsApp, Telegram, or Slack without eating up mobile data.",
+          "Faster downloads: Smaller PDFs open quicker on mobile connections, sync faster across cloud drives, and take noticeably less storage space on your devices."
+        ]
+      },
+      {
+        heading: "Limits",
+        paragraphs: [
+          "BestConvert checks every file from its contents and removes temporary files automatically after your task completes. If you need to trim out unused pages before compressing, use [Split PDF](/split-pdf), or combine smaller files afterward with [Merge PDF](/merge-pdf).",
+          "Keep in mind that compression works best on PDFs containing embedded photos or scanned pages. Documents that contain only vector text and minimal fonts are already compact, so their file size may change very little. If you want to extract pages as standalone images instead, try [PDF to JPG](/pdf-to-jpg), or build a new compact PDF from photos with [JPG to PDF](/jpg-to-pdf). Always inspect your compressed PDF after downloading to confirm that small numbers, signatures, and stamps remain sharp enough for your recipient."
+        ],
+        bulletPoints: [
+          "Price and access: Free to use with no account and no watermarks.",
+          "File size limit: Up to 25 MB per file (up to 100 MB total if compressing multiple PDFs at once).",
+          "Page limit: Up to 150 pages per PDF.",
+          "Privacy and cleanup: Original uploads are deleted after processing, and finished downloads expire automatically after about 1 hour."
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: "Is compressing PDF free?",
+        answer: "Yes. You can compress PDFs for free on BestConvert without creating an account or seeing watermarks on your pages."
+      },
+      {
+        question: "Will compression reduce quality?",
+        answer: "High quality keeps detail intact through structural cleanup, while Recommended and Smallest size recompress embedded images. Text stays readable, though heavy compression can soften photos."
+      },
+      {
+        question: "How small can a PDF get?",
+        answer: "Photo-heavy and scanned PDFs often shrink significantly. A text-only PDF that is already compact may stay about the same size, and the result page lets you know."
+      },
+      {
+        question: "Is it safe to upload my PDF?",
+        answer: "Yes. Files are processed in temporary server folders, originals are removed right after processing, and downloads are deleted automatically after about 1 hour."
+      }
+    ]
+  },
+  {
+    slug: "how-to-convert-pdf-to-jpg-online-free",
+    title: "How to Convert PDF to JPG Online Free",
+    seoTitle: "How to Convert PDF to JPG Online Free | BestConvert",
+    seoDescription: "Convert PDF to JPG online free with BestConvert. Turn PDF pages into high-quality JPG images. No account, no watermark.",
+    summary: "Turn PDF pages into crisp JPG images for sharing, posting on social media, or inserting into documents. Free, no account required, and no watermarks.",
+    publishedAt: "2026-12-05",
+    readingTime: "4 min read",
+    category: "Conversion",
+    author: "BestConvert Technical Team",
+    relatedTools: ["jpg-to-pdf", "compress-pdf", "merge-pdf", "split-pdf"],
+    sections: [
+      {
+        heading: "Turn PDF Pages Into Shareable JPG Images",
+        paragraphs: [
+          "PDFs are great for preserving document layout, but many websites, social platforms, and image editors do not accept PDF uploads directly. Converting a PDF page into a JPG image lets you view, embed, or share it anywhere an image works.",
+          "BestConvert converts individual pages or entire PDFs into clean JPG images right in your browser—with no account, no software installation, and no watermarks.",
+          "Instead of taking blurry screenshots on your phone or cropping desktop captures manually, rendering pages directly from the PDF preserves clean margins, sharp typography, and consistent proportions across every page. Whether you need a single cover image from a brochure or a full set of slide images for a presentation, the conversion finishes cleanly on any device."
+        ]
+      },
+      {
+        heading: "How to Convert PDF to JPG Step by Step",
+        paragraphs: [
+          "1. Go to the [PDF to JPG](/pdf-to-jpg) tool on BestConvert.",
+          "2. Upload your PDF file using drag and drop or the file picker.",
+          "3. Choose your JPG resolution: Screen (96 DPI), Standard (150 DPI), or High (200 DPI), and optionally enter a custom page range.",
+          "4. Click Convert to JPG and download your image (or a ZIP archive if multiple pages were converted)."
+        ],
+        tip: "If you only need images from a few pages of a large report, enter a custom page range like 1, 3-5 instead of converting every page."
+      },
+      {
+        heading: "When to Use PDF to JPG",
+        paragraphs: [
+          "Turning PDF pages into JPG images makes sense whenever a picture format is easier to use than a document. Because JPG files are supported by virtually every phone, browser, and social app, recipients can view them immediately without opening a PDF reader, and you can preview or crop them effortlessly in any standard photo viewer:"
+        ],
+        bulletPoints: [
+          "Share a page on social media: Post flyers, certificates, infographics, or event schedules on platforms that only accept image uploads and display previews cleanly in feeds.",
+          "Use a page as an image in a document: Insert a diagram, chart, or slide preview cleanly into a presentation, blog post, or Word file.",
+          "Extract a visual copy of a scan: Save a page from a scanned PDF as a standard JPG for quick mobile viewing or photo editing.",
+          "Turn images back into a PDF later: Combine or rearrange extracted JPGs anytime using [JPG to PDF](/jpg-to-pdf) or [Merge PDF](/merge-pdf)."
+        ]
+      },
+      {
+        heading: "Limits",
+        paragraphs: [
+          "BestConvert validates every uploaded PDF before rendering pages to JPG within strict safety and memory limits.",
+          "Choosing the right resolution helps balance clarity and file size. Screen (96 DPI) is ideal for quick previews and messaging apps, Standard (150 DPI) works well for everyday sharing and documents, and High (200 DPI) keeps fine text and diagrams sharp when you need higher detail. Remember that a JPG is a flat image, so text inside the exported picture is no longer directly editable as document text. If your source PDF is oversized, you can also shrink it with [Compress PDF](/compress-pdf) or extract only specific pages with [Split PDF](/split-pdf) before converting."
+        ],
+        bulletPoints: [
+          "Price and access: Free online conversion with no account and no watermarks.",
+          "File size limit: Up to 25 MB per PDF file.",
+          "Page limit: Up to 150 pages per PDF. One page downloads directly as a JPG; multiple pages arrive in a single ZIP archive.",
+          "Privacy and cleanup: Uploaded PDFs are removed after conversion, and finished downloads are automatically deleted after about 1 hour."
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: "Is PDF to JPG free?",
+        answer: "Yes. Converting PDF pages to JPG on BestConvert is free, with no registration and no watermarks on the output images."
+      },
+      {
+        question: "What quality are the JPG images?",
+        answer: "You can pick Screen (96 DPI) for smaller files, Standard (150 DPI) for everyday sharing, or High (200 DPI) for sharper text and graphics."
+      },
+      {
+        question: "Can I convert all pages at once?",
+        answer: "Yes. Leave the page option set to All pages to convert up to 150 pages at once—multiple images are packaged neatly into a ZIP file."
+      },
+      {
+        question: "Is it safe to upload my PDF?",
+        answer: "Yes. Files are processed in isolated temporary folders, originals are deleted after processing, and downloads expire automatically after about 1 hour."
+      }
+    ]
+  },
+  {
+    slug: "how-to-convert-jpg-to-pdf-online-free",
+    title: "How to Convert JPG to PDF Online Free",
+    seoTitle: "How to Convert JPG to PDF Online Free | BestConvert",
+    seoDescription: "Convert JPG to PDF online free with BestConvert. Combine JPG images into one PDF in seconds. No account, no watermark.",
+    summary: "Combine JPG photos and scanned pages into a single clean PDF document. Free, no account required, no watermarks, and works on any device.",
+    publishedAt: "2026-12-05",
+    readingTime: "4 min read",
+    category: "Conversion",
+    author: "BestConvert Technical Team",
+    relatedTools: ["pdf-to-jpg", "merge-pdf", "compress-pdf", "split-pdf"],
+    sections: [
+      {
+        heading: "Combine JPG Photos and Scans Into One Clean PDF",
+        paragraphs: [
+          "Sending a collection of loose JPG photos for an application, reimbursement, or school assignment looks messy and makes it easy for pages to get lost or viewed out of order.",
+          "With BestConvert, you can turn one or more JPG/JPEG images into a single, well-ordered PDF document right in your browser—with no account, no watermark, and full control over page size and margins.",
+          "A single PDF also opens consistently across Windows, Mac, iPhone, and Android without depending on the recipient's photo gallery app. You can arrange every picture in the exact sequence you want before generating the PDF, making multi-page submissions cleaner, easier to print, and simpler to archive alongside other PDF documents."
+        ]
+      },
+      {
+        heading: "How to Convert JPG to PDF Step by Step",
+        paragraphs: [
+          "1. Go to the [JPG to PDF](/jpg-to-pdf) tool on BestConvert.",
+          "2. Upload your `.jpg` or `.jpeg` images by dragging and dropping them or using the file selector.",
+          "3. Reorder your images into the exact sequence you want, and choose Fit image, A4, or US Letter along with orientation and margin.",
+          "4. Click Create PDF and download your finished multi-page PDF."
+        ],
+        tip: "Need to crop edges, rotate sideways phone photos, or convert PNG/HEIC images to JPG first? Follow our detailed image-prep guide on [How to Prepare JPG Images Before Merging into a PDF](/blog/prepare-jpg-images-before-merging-pdf)."
+      },
+      {
+        heading: "When to Use JPG to PDF",
+        paragraphs: [
+          "Converting JPG images to PDF is one of the fastest ways to package visual documents for official or everyday use. Instead of sending scattered image attachments that open in random order, a single PDF keeps every page aligned, preserves your chosen sequence, and makes multi-page submissions easy to review:"
+        ],
+        bulletPoints: [
+          "Send scanned documents: Turn photos of signed contracts, ID cards, or paper forms into a single printable PDF that stays in the exact order you selected.",
+          "Submit photos as one PDF for applications: Combine certificates, transcripts, and supporting proofs into one file when a portal only allows a single PDF upload and enforces strict formatting rules.",
+          "Combine phone photos into a report: Package inspection photos, receipts, or handwritten whiteboard notes into an organized multi-page PDF ready for quick email or portal sharing.",
+          "Optimize or split afterward: Shrink a large photo PDF with [Compress PDF](/compress-pdf), extract pages with [Split PDF](/split-pdf), or convert pages back with [PDF to JPG](/pdf-to-jpg)."
+        ]
+      },
+      {
+        heading: "Limits",
+        paragraphs: [
+          "BestConvert checks each uploaded image by its file contents to ensure reliable PDF generation.",
+          "Before clicking Create PDF, pick the page layout that matches how the document will be used. Selecting Fit image matches each PDF page to the exact dimensions of the photo, which is great for digital viewing. Choosing A4 or US Letter places your images onto standard paper sizes with your choice of portrait or landscape orientation and clean margins, making the final PDF ready for printing or formal portal submissions. If you later need to combine that PDF with other documents, use [Merge PDF](/merge-pdf)."
+        ],
+        bulletPoints: [
+          "Supported formats: Accepts `.jpg` and `.jpeg` images only (up to 20 images per task).",
+          "File size limit: Up to 25 MB per image file (and up to 100 MB total per task, with PDFs supporting up to 150 pages).",
+          "Cost and branding: Completely free with no account and no watermarks.",
+          "Privacy and cleanup: Original images are deleted after the PDF is built, and the download link expires automatically after about 1 hour."
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: "Is JPG to PDF free?",
+        answer: "Yes. Converting JPG and JPEG images to PDF on BestConvert is completely free, with no account needed and no watermarks."
+      },
+      {
+        question: "How many images can I convert at once?",
+        answer: "You can upload up to 20 JPG or JPEG images in one task, up to 25 MB per file and 100 MB total (with PDFs supporting up to 150 pages)."
+      },
+      {
+        question: "Will the PDF keep image quality?",
+        answer: "Yes. Your JPG images are placed cleanly at their native quality without adding watermarks or unnecessary downsampling."
+      },
+      {
+        question: "Is it safe to upload my images?",
+        answer: "Yes. Images are processed in isolated temporary folders, originals are removed after processing, and finished PDFs are deleted automatically after about 1 hour."
+      }
+    ]
   }
 ];
 

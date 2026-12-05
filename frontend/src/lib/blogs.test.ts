@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { blogs, getAllBlogs, getBlogBySlug } from "@/lib/blogs";
 
 describe("SEO blogs", () => {
-  it("has exactly 6 comprehensive blog posts", () => {
+  it("has all 10 comprehensive blog posts", () => {
     const all = getAllBlogs();
-    expect(all).toHaveLength(6);
-    expect(new Set(all.map((b) => b.slug)).size).toBe(6);
+    expect(all).toHaveLength(10);
+    expect(new Set(all.map((b) => b.slug)).size).toBe(10);
   });
 
   it("ensures every blog post has 700+ words", () => {
