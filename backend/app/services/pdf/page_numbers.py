@@ -86,6 +86,7 @@ def add_page_numbers(
                 if idx not in selected:
                     continue
                 page = doc[idx]
+                page.wrap_contents()
                 rect = page.rect
                 display_num = start_number + idx
                 label = _format_label(fmt, display_num, total_for_label)

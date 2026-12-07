@@ -8,7 +8,7 @@ import { getTool } from "@/lib/tools";
 import { container, focusRing } from "@/lib/utils";
 
 function renderMarkdownText(text: string): React.ReactNode {
-  const regex = /\[(.*?)\]\((.*?)\)/g;
+  const regex = /\[(.*?)\]\((.*?)\)|\*\*(.+?)\*\*|`([^`]+)`/g;
   const parts: (string | React.ReactNode)[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -17,29 +17,46 @@ function renderMarkdownText(text: string): React.ReactNode {
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
     }
-    const label = match[1];
-    const url = match[2];
-    if (url.startsWith("http://") || url.startsWith("https://")) {
+    if (match[1] !== undefined && match[2] !== undefined) {
+      const label = match[1];
+      const url = match[2];
+      if (url.startsWith("http://") || url.startsWith("https://")) {
+        parts.push(
+          <a
+            key={`${match.index}-${url}`}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary underline underline-offset-2 hover:text-primary-dark transition-colors"
+          >
+            {label}
+          </a>
+        );
+      } else {
+        parts.push(
+          <Link
+            key={`${match.index}-${url}`}
+            to={url}
+            className="font-semibold text-primary underline underline-offset-2 hover:text-primary-dark transition-colors"
+          >
+            {label}
+          </Link>
+        );
+      }
+    } else if (match[3] !== undefined) {
       parts.push(
-        <a
-          key={`${match.index}-${url}`}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-primary underline underline-offset-2 hover:text-primary-dark transition-colors"
-        >
-          {label}
-        </a>
+        <strong key={`${match.index}-bold`} className="font-semibold text-ink">
+          {match[3]}
+        </strong>
       );
-    } else {
+    } else if (match[4] !== undefined) {
       parts.push(
-        <Link
-          key={`${match.index}-${url}`}
-          to={url}
-          className="font-semibold text-primary underline underline-offset-2 hover:text-primary-dark transition-colors"
+        <code
+          key={`${match.index}-code`}
+          className="rounded bg-muted/10 px-1.5 py-0.5 font-mono text-[0.9em] text-ink"
         >
-          {label}
-        </Link>
+          {match[4]}
+        </code>
       );
     }
     lastIndex = regex.lastIndex;
@@ -119,6 +136,25 @@ export function BlogPostPage({ post }: { post: BlogPost }) {
                   {renderMarkdownText(p)}
                 </p>
               ))}
+
+              {section.figure && (
+                <figure className="my-6 overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+                  <img
+                    src={section.figure.src}
+                    alt={section.figure.alt}
+                    width={section.figure.width ?? 1200}
+                    height={section.figure.height ?? 630}
+                    loading="lazy"
+                    decoding="async"
+                    className="block h-auto w-full"
+                  />
+                  {section.figure.caption && (
+                    <figcaption className="border-t border-line/60 bg-paper/60 px-4 py-2.5 text-xs leading-5 text-muted">
+                      {section.figure.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              )}
 
               {section.bulletPoints && section.bulletPoints.length > 0 && (
                 <ul className="mt-3 space-y-2 rounded-2xl bg-muted/5 p-4 border border-line/60">

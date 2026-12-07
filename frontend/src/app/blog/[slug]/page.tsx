@@ -14,7 +14,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!post) {
     return pageMetadata("Blog Post Not Found — BestConvert", "The requested blog post does not exist.", `/blog/${slug}`, false);
   }
-  return pageMetadata(post.seoTitle, post.seoDescription, `/blog/${post.slug}`, true);
+  return pageMetadata(post.seoTitle, post.seoDescription, `/blog/${post.slug}`, true, post.image, {
+    ogType: "article",
+    publishedTime: post.publishedAt,
+    modifiedTime: post.publishedAt,
+    authors: [post.author],
+    imageAlt: post.title,
+  });
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {

@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, toApiError } from "@/lib/api";
 import { defaultLimits } from "@/lib/api";
-import { isJpegFile, matchesContent, validateHtmlUrl, validateIncomingFiles, validatePageList, validateReady } from "@/lib/files";
+import {
+  appendOptions,
+  defaultOptions,
+  fileCap,
+  isJpegFile,
+  isOverlayImageFile,
+  matchesContent,
+  validateHtmlUrl,
+  validateIncomingFiles,
+  validateOptions,
+  validateOverlayImage,
+  validatePageList,
+  validateReady,
+} from "@/lib/files";
 import { availableTools, getTool, tools } from "@/lib/tools";
+import { formatToolLimits } from "@/views/ToolPage";
 import { adsenseClient, adsenseSlotId } from "@/lib/ads";
 import { formatBytes } from "@/lib/utils";
 
@@ -120,6 +134,102 @@ describe("page lists", () => {
     expect(validatePageList("")).toMatch(/at least one page/i);
     expect(validatePageList("3-1")).toMatch(/backwards/i);
     expect(validatePageList("abc")).toMatch(/isn't a valid page/i);
+    expect(validatePageList("1-151", 150)).toMatch(/150-page limit/);
+  });
+
+  it("enforces Split PDF 150 extracted-page and interval limits", () => {
+    const split = getTool("split-pdf")!;
+    expect(
+      validateOptions(
+        split,
+        { ...defaultOptions, splitMode: "ranges", ranges: "1-100, 50-120", separate: true },
+        defaultLimits,
+      ),
+    ).toMatch(/171 pages.*150 pages/);
+    // Merged range mode deduplicates overlapping pages, so 1-100, 50-120 stays <= 150
+    expect(
+      validateOptions(
+        split,
+        { ...defaultOptions, splitMode: "ranges", ranges: "1-100, 50-120", separate: false },
+        defaultLimits,
+      ),
+    ).toBeNull();
+    expect(
+      validateOptions(split, { ...defaultOptions, splitMode: "interval", interval: "200" }, defaultLimits),
+    ).toMatch(/between 1 and 150/);
+  });
+});
+
+describe("tool-specific and overlay limits", () => {
+  it("enforces single-file vs 20-file caps and JPG-to-PDF page-count caps", () => {
+    const multiSlugs = new Set(["merge-pdf", "compress-pdf", "rotate-pdf", "jpg-to-pdf"]);
+    for (const tool of availableTools()) {
+      expect(fileCap(tool, defaultLimits)).toBe(multiSlugs.has(tool.slug) ? 20 : 1);
+    }
+    const jpgTool = getTool("jpg-to-pdf")!;
+    expect(fileCap(jpgTool, { ...defaultLimits, max_pages: 10 })).toBe(10);
+  });
+
+  it("validates secondary overlay images against 25 MB per-file and 100 MB total limits", async () => {
+    const watermark = getTool("watermark-pdf")!;
+    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const validPng = new File([pngHeader], "logo.png", { type: "image/png" });
+    const fakePng = new File(["not-an-image"], "logo.png", { type: "image/png" });
+    expect(await isOverlayImageFile(validPng)).toBe(true);
+    expect(await isOverlayImageFile(fakePng)).toBe(false);
+
+    const over25Mb = new File([pngHeader], "huge.png", { type: "image/png" });
+    Object.defineProperty(over25Mb, "size", { value: 26 * 1024 * 1024 });
+    expect(validateOverlayImage(over25Mb, defaultLimits, 0)).toMatch(/25 MB limit/);
+
+    const pdf20Mb = new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" });
+    Object.defineProperty(pdf20Mb, "size", { value: 85 * 1024 * 1024 });
+    const overlay20Mb = new File([pngHeader], "stamp.png", { type: "image/png" });
+    Object.defineProperty(overlay20Mb, "size", { value: 20 * 1024 * 1024 });
+    expect(validateOverlayImage(overlay20Mb, defaultLimits, 85 * 1024 * 1024)).toMatch(/100 MB/);
+
+    const validPdf = new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" });
+    Object.defineProperty(validPdf, "size", { value: 20 * 1024 * 1024 });
+    expect(
+      validateReady(
+        [validPdf],
+        watermark,
+        { ...defaultLimits, max_total_size_mb: 30 },
+        { ...defaultOptions, watermarkMode: "image", watermarkImage: overlay20Mb },
+      ),
+    ).toMatch(/30 MB/);
+  });
+
+  it("formats accurate dynamic limit summaries across all tool types", () => {
+    expect(formatToolLimits(getTool("merge-pdf")!, defaultLimits)).toContain("2 to 20 PDF files");
+    expect(formatToolLimits(getTool("split-pdf")!, defaultLimits)).toContain("150 extracted pages");
+    expect(formatToolLimits(getTool("jpg-to-pdf")!, defaultLimits)).toContain("1 to 20 JPG or JPEG");
+    expect(formatToolLimits(getTool("word-to-pdf")!, defaultLimits)).toBe("1 Word file per task — up to 25 MB.");
+    expect(formatToolLimits(getTool("html-to-pdf")!, defaultLimits)).toContain("10 MB per response");
+    expect(formatToolLimits(getTool("edit-pdf")!, defaultLimits)).toContain("up to 19 PNG/JPG images");
+    expect(formatToolLimits(getTool("watermark-pdf")!, defaultLimits)).toContain("100 MB total");
+    expect(formatToolLimits(getTool("sign-pdf")!, defaultLimits)).toContain("100 MB total");
+  });
+
+  it("sends valid default font_size for both Watermark PDF (48) and Page numbers (11)", async () => {
+    const watermark = getTool("watermark-pdf")!;
+    const pageNumbers = getTool("page-numbers")!;
+
+    expect(validateOptions(watermark, defaultOptions, defaultLimits)).toBeNull();
+    expect(validateOptions(watermark, { ...defaultOptions, watermarkFontSize: "11" }, defaultLimits)).toMatch(
+      /between 12 and 120/,
+    );
+
+    const wmForm = new FormData();
+    appendOptions(wmForm, watermark, defaultOptions);
+    expect(wmForm.get("font_size")).toBe("48");
+
+    const pnForm = new FormData();
+    appendOptions(pnForm, pageNumbers, defaultOptions);
+    expect(pnForm.get("font_size")).toBe("11");
+
+    const articleHtml = new File(["<article><h2>Snippet</h2></article>"], "snippet.html", { type: "text/html" });
+    expect(await matchesContent(articleHtml, "html-to-pdf")).toBe(true);
   });
 });
 

@@ -33,6 +33,8 @@ def test_health_and_meta(client):
     assert meta.status_code == 200
     body = meta.json()
     assert body["name"] == "Converter"
+    assert body["limits"]["max_image_pixels"] == 40_000_000
+    assert body["limits"]["max_html_url_response_mb"] == 10
     assert len(body["tools"]) == 22
     assert {item["slug"] for item in body["tools"]} == {
         "merge-pdf",
@@ -214,6 +216,43 @@ def test_compress_shrinks_image_pdf_and_keeps_text_readable(make_client):
     assert "Keep this sentence." in opened[0].get_text()
     opened.close()
 
+    # Recommended (medium) mode shrinks embedded high-DPI images while keeping vector text selectable.
+    medium = client.post(
+        "/api/v1/tools/compress",
+        data={"quality": "medium"},
+        files=_files(("mixed.pdf", heavy, "application/pdf")),
+    )
+    assert medium.status_code == 200, medium.text
+    assert medium.json()["meta"]["saved_bytes"] > 0
+    med_doc = pymupdf.open(stream=client.get(medium.json()["download_url"]).content, filetype="pdf")
+    assert med_doc.page_count == 1
+    med_doc.close()
+
+    # Duplicate input filenames in multi-file Compress and Rotate produce unique ZIP member names.
+    dup_comp = client.post(
+        "/api/v1/tools/compress",
+        data={"quality": "high"},
+        files=_files(
+            ("invoice.pdf", pdf_bytes(["One"]), "application/pdf"),
+            ("invoice.pdf", pdf_bytes(["Two"]), "application/pdf"),
+        ),
+    )
+    assert dup_comp.status_code == 200, dup_comp.text
+    comp_zip = zipfile.ZipFile(io.BytesIO(client.get(dup_comp.json()["download_url"]).content))
+    assert sorted(comp_zip.namelist()) == ["invoice-compressed-2.pdf", "invoice-compressed.pdf"]
+
+    dup_rot = client.post(
+        "/api/v1/tools/rotate",
+        data={"angle": "90", "pages": "all"},
+        files=_files(
+            ("scan.pdf", pdf_bytes(["One"]), "application/pdf"),
+            ("scan.pdf", pdf_bytes(["Two"]), "application/pdf"),
+        ),
+    )
+    assert dup_rot.status_code == 200, dup_rot.text
+    rot_zip = zipfile.ZipFile(io.BytesIO(client.get(dup_rot.json()["download_url"]).content))
+    assert sorted(rot_zip.namelist()) == ["scan-rotated-2.pdf", "scan-rotated.pdf"]
+
 
 def test_rotate_selected_pages(client):
     response = client.post(
@@ -352,6 +391,51 @@ def test_limits(make_client):
     )
     assert crowded.status_code == 400
     assert crowded.json()["error"]["code"] == "too_many_files"
+
+    # Merge validates each input PDF against max_pages (2), while merged output can have 4 pages.
+    merged_ok = limited.post(
+        "/api/v1/tools/merge",
+        files=_files(
+            ("a.pdf", pdf_bytes(["A1", "A2"]), "application/pdf"),
+            ("b.pdf", pdf_bytes(["B1", "B2"]), "application/pdf"),
+        ),
+    )
+    assert merged_ok.status_code == 200, merged_ok.text
+    assert merged_ok.json()["meta"]["page_count"] == 4
+
+    # Single-file tools return too_many_files (not empty_upload) when >1 file is sent.
+    for endpoint in ("/api/v1/tools/split", "/api/v1/tools/pdf-to-jpg", "/api/v1/tools/pdf-to-word"):
+        extra = limited.post(
+            endpoint,
+            files=_files(
+                ("a.pdf", pdf_bytes(["A"]), "application/pdf"),
+                ("b.pdf", pdf_bytes(["B"]), "application/pdf"),
+            ),
+        )
+        assert extra.status_code == 400
+        assert extra.json()["error"]["code"] == "too_many_files"
+
+    # JPG-to-PDF caps image count by min(max_files, max_pages).
+    jpg_page_cap = make_client(MAX_FILES="5", MAX_PAGES="2")
+    jpg_bytes = image_bytes((40, 40), (20, 40, 60))
+    too_many_jpgs = jpg_page_cap.post(
+        "/api/v1/tools/jpg-to-pdf",
+        files=_files(
+            ("1.jpg", jpg_bytes, "image/jpeg"),
+            ("2.jpg", jpg_bytes, "image/jpeg"),
+            ("3.jpg", jpg_bytes, "image/jpeg"),
+        ),
+    )
+    assert too_many_jpgs.status_code == 400
+    assert too_many_jpgs.json()["error"]["code"] == "too_many_pages"
+
+    # Middleware cuts off huge POST bodies exceeding max_total_bytes + overhead before spooling.
+    huge_body = limited.post(
+        "/api/v1/tools/merge",
+        files=_files(("huge.pdf", b"%PDF-" + b"0" * (6 * 1024 * 1024), "application/pdf")),
+    )
+    assert huge_body.status_code == 413
+    assert huge_body.json()["error"]["code"] == "total_too_large"
 
 
 def test_download_is_limited_to_real_jobs(client):

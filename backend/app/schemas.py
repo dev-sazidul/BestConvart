@@ -17,6 +17,8 @@ class LimitsResponse(BaseModel):
     max_total_size_mb: int
     max_files: int
     max_pages: int
+    max_image_pixels: int = 40_000_000
+    max_html_url_response_mb: int = 10
     job_ttl_seconds: int
 
 

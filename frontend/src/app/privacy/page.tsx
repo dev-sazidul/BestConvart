@@ -3,7 +3,7 @@ import { PrivacyPage } from "@/views/PrivacyPage";
 import { pageMetadata } from "@/lib/metadata";
 
 const title = "Privacy Policy — BestConvert";
-const description = "How BestConvert handles uploaded documents, temporary files, and automatic deletion after a download expires.";
+const description = "How BestConvert handles uploaded PDFs, temporary job retention, contact form data, and Google Analytics, Clarity, and AdSense cookies.";
 
 export const metadata = pageMetadata(title, description, "/privacy");
 

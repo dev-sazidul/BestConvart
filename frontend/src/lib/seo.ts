@@ -28,6 +28,7 @@ function organizationNode(origin: string) {
     "@type": "Organization",
     name: "BestConvert",
     url: origin,
+    logo: absolute(origin, "/og-image.png"),
     sameAs: ecosystemSameAs,
     parentOrganization: parentOrganizationNode,
   };
@@ -93,13 +94,20 @@ function breadcrumb(origin: string, items: { name: string; path: string }[]) {
   };
 }
 
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/\[(.*?)\]\((.*?)\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1");
+}
+
 function faqNode(faqs: { question: string; answer: string }[]) {
   return {
     "@type": "FAQPage",
     mainEntity: faqs.map((faq) => ({
       "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+      name: stripInlineMarkdown(faq.question),
+      acceptedAnswer: { "@type": "Answer", text: stripInlineMarkdown(faq.answer) },
     })),
   };
 }
@@ -195,6 +203,7 @@ export function structuredData(head: PageHead, origin: string): unknown {
           headline: blog.title,
           description: blog.summary,
           url,
+          image: absolute(origin, blog.image || "/og-image.png"),
           datePublished: blog.publishedAt,
           dateModified: blog.publishedAt,
           mainEntityOfPage: { "@type": "WebPage", "@id": url },
@@ -228,24 +237,84 @@ export function structuredData(head: PageHead, origin: string): unknown {
   };
 
   if (head.path === "/help") {
-    return { "@context": "https://schema.org", "@graph": [page, faqNode(helpFaqs)] };
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        faqNode(helpFaqs),
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "Help", path: "/help" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/contact") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        { ...page, "@type": "ContactPage" },
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/privacy") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "Privacy Policy", path: "/privacy" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/terms") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "Terms of Service", path: "/terms" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/about") {
+    return { "@context": "https://schema.org", ...page, "@type": "AboutPage" };
+  }
+
+  if (head.path === "/tools" || head.path === "/convert-pdf") {
+    return { "@context": "https://schema.org", ...page, "@type": "CollectionPage" };
   }
 
   return { "@context": "https://schema.org", ...page };
 }
 
 export function buildHeadTags(head: PageHead, origin: string): string {
-  const url = absolute(origin, head.path);
-  const image = absolute(origin, "/og-image.png");
-  const robots = isIndexable(head.path) ? "index, follow" : "noindex, follow";
-  const json = JSON.stringify(structuredData(head, origin)).replaceAll("<", "\\u003c");
+  const normalizedPath = normalizePath(head.path);
+  const blog = normalizedPath.startsWith("/blog/") ? getBlogBySlug(normalizedPath.slice("/blog/".length)) : undefined;
+  const url = absolute(origin, normalizedPath);
+  const image = absolute(origin, blog?.image || "/og-image.png");
+  const ogType = blog ? "article" : "website";
+  const robots = isIndexable(normalizedPath) ? "index, follow" : "noindex, follow";
+  const json = JSON.stringify(structuredData({ ...head, path: normalizedPath }, origin)).replaceAll("<", "\\u003c");
   return [
     `<title>${escapeHtml(head.title)}</title>`,
     `<meta name="description" content="${escapeHtml(head.description)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     `<meta name="robots" content="${robots}" />`,
     `<meta property="og:site_name" content="BestConvert" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${ogType}" />`,
     `<meta property="og:locale" content="en_US" />`,
     `<meta property="og:title" content="${escapeHtml(head.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(head.description)}" />`,

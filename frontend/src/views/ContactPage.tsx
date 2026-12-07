@@ -106,7 +106,7 @@ export function ContactPage() {
             Contact BestConvert
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-muted">
-            Questions about a PDF tool, bug reports, privacy inquiries, or feedback? Send us a message using the form below.
+            Questions about a PDF tool, bug reports, privacy inquiries, or feedback? Use the form below—the official way to contact BestConvert on <span className="font-medium text-ink">bestconvert.site</span>.
           </p>
         </header>
 
@@ -120,8 +120,8 @@ export function ContactPage() {
             <h2 id="contact-form-heading" className="text-xl font-semibold text-ink">
               Send a message
             </h2>
-            <p className="mt-1 text-sm text-muted">
-              Include the tool name and what happened if you are reporting a conversion issue. Do not include sensitive or confidential file contents.
+            <p className="mt-1 text-sm leading-6 text-muted">
+              Every valid submission is saved in our support database with a unique Reference ID for review by the BestConvert team (and forwarded by email when server SMTP notifications are active). Please do not paste confidential document text or passwords.
             </p>
 
             {status === "success" && feedback && (
@@ -228,7 +228,7 @@ export function ContactPage() {
                   <label htmlFor="contact-message" className="block text-sm font-medium text-ink">
                     Message
                   </label>
-                  <span className="text-xs text-muted">
+                  <span id="contact-message-counter" className="text-xs text-muted" aria-live="polite">
                     {message.length}/{CONTACT_LIMITS.messageMax}
                   </span>
                 </div>
@@ -239,12 +239,16 @@ export function ContactPage() {
                   rows={5}
                   minLength={CONTACT_LIMITS.messageMin}
                   maxLength={CONTACT_LIMITS.messageMax}
-                  placeholder="Describe your question, feedback, or issue..."
+                  aria-describedby="contact-message-hint contact-message-counter"
+                  placeholder="Describe your question, feedback, or issue (for bugs, mention the tool name, file type, and error shown)..."
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   disabled={status === "submitting"}
                   className={cn(inputClass, "resize-y")}
                 />
+                <p id="contact-message-hint" className="mt-1.5 text-xs leading-5 text-muted">
+                  10–3,000 characters, up to 5 links, and up to 5 submissions per 15 minutes. Response times vary by queue volume and are not guaranteed within a fixed timeframe.
+                </p>
               </div>
 
               <div className="pt-2">
@@ -278,7 +282,7 @@ export function ContactPage() {
                 <span>Privacy &amp; Terms</span>
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">
-                Uploaded documents are deleted automatically after processing and download expiry.
+                Primary inputs are deleted after processing, and finished outputs expire after about 1 hour. Contact submissions store a one-way SHA-256 IP hash for rate limiting.
               </p>
               <div className="mt-3 flex flex-col gap-1.5 text-sm">
                 <Link
@@ -304,7 +308,7 @@ export function ContactPage() {
               <p className="mt-2 text-sm leading-6 text-muted">
                 BestConvert is operated as part of the{" "}
                 <a
-                  href="https://futuresolutionai.com"
+                  href="https://futuresolutionai.com/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`font-semibold text-primary hover:underline ${focusRing} rounded-sm`}
@@ -313,6 +317,12 @@ export function ContactPage() {
                 </a>{" "}
                 product suite.
               </p>
+              <Link
+                to="/about"
+                className={`mt-3 inline-flex text-sm font-semibold text-primary hover:underline ${focusRing} rounded-sm`}
+              >
+                About BestConvert &rarr;
+              </Link>
             </div>
           </aside>
         </div>

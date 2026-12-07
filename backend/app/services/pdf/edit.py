@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.errors import AppError, InvalidOptionError, ProcessingFailedError
 from app.services.jobs import ProcessResult, SavedFile
@@ -87,7 +87,8 @@ def edit_pdf(
         prepared_images: list[bytes] = []
         for img_file in image_files:
             with Image.open(img_file.path) as raw_img:
-                rgba = raw_img.convert("RGBA")
+                transposed = ImageOps.exif_transpose(raw_img) or raw_img
+                rgba = transposed.convert("RGBA")
                 buf = io.BytesIO()
                 rgba.save(buf, format="PNG")
                 prepared_images.append(buf.getvalue())
@@ -95,6 +96,8 @@ def edit_pdf(
         doc = pymupdf.open(source.path)
         try:
             ops = _parse_operations(operations_json, doc.page_count, len(prepared_images))
+            for p_num in {int(op["page"]) for op in ops}:
+                doc[p_num - 1].wrap_contents()
 
             # Apply text replacements first (redaction patches), then overlays.
             for op in ops:

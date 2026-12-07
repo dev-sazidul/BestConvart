@@ -2,40 +2,104 @@ export type ToolFaq = { question: string; answer: string };
 
 export type ToolCopy = {
   heading: string;
+  limitSummary?: string;
+  howItWorksHeading?: string;
   intro: string;
+  extraIntro?: string[];
+  stepsHeading?: string;
   steps: string[];
+  useCasesHeading?: string;
+  useCases?: string[];
+  tipsHeading?: string;
+  tips?: string[];
+  limitsHeading?: string;
   limits: string;
+  detailsParagraphs?: string[];
+  detailsBullets?: string[];
+  faqsHeading?: string;
   faqs: ToolFaq[];
+  guideLink?: { to: string; label: string };
   related: string[];
 };
 
 export const toolContent: Record<string, ToolCopy> = {
   "merge-pdf": {
     heading: "Merge PDF online",
+    limitSummary:
+      "Combine 2 to 20 PDF files per task — up to 25 MB and 150 pages per input file, and up to 100 MB in total.",
+    howItWorksHeading: "How Merge PDF works",
     intro:
-      "Use this free merge PDF tool when you have two or more PDFs that should become one file. You set the order before the pages are joined from top to bottom.",
-    steps: [
-      "Add at least two PDF files.",
-      "Drag a file up or down if the order should change.",
-      "Choose Merge PDF and download the combined document.",
+      "Use this free Merge PDF tool when two or more separate PDF documents need to become one organized file. You choose the exact sequence in the queue, and the server appends every page from top to bottom into a single downloadable PDF.",
+    extraIntro: [
+      "Before combining anything, BestConvert verifies that each upload is a genuine, readable PDF rather than a renamed image or damaged file. Pages are copied directly as native PDF page streams without rasterizing text or re-encoding embedded images, so sharp typography, vector graphics, and original page dimensions stay intact.",
     ],
+    stepsHeading: "How to merge PDF files step by step",
+    steps: [
+      "Select at least two PDF files (up to 20 files in one task) or drag and drop them into the upload box.",
+      "Arrange your file order: drag items up or down on desktop, or tap the Up and Down arrow buttons on mobile and touchscreens.",
+      "Use Add more files if you need to include additional PDFs before reaching the 20-file or 100 MB task cap.",
+      "Click Merge PDF and download your combined bestconvert-merged.pdf document.",
+    ],
+    useCasesHeading: "When to use Merge PDF",
+    useCases: [
+      "Job and university applications: Join a cover letter, resume, academic transcripts, and reference letters into one single upload when a portal only provides one file slot.",
+      "Monthly accounting and client billing: Combine multiple vendor invoices, purchase orders, and expense receipts in chronological order before sending them to bookkeepers.",
+      "Signed contracts and addenda: Attach a freshly scanned signature page or appendix onto the end of a digital agreement without re-exporting the entire contract.",
+      "Study packets and board reports: Bundle separate lecture handouts, slide exports, and financial summaries into a single reading packet so recipients open one attachment instead of ten.",
+      "Travel and event folders: Keep flight confirmations, hotel bookings, and entry passes together in departure order for quick offline access on your phone.",
+    ],
+    tipsHeading: "Practical tips for cleaner merged PDFs",
+    tips: [
+      "Number filenames beforehand (such as 01-cover.pdf, 02-report.pdf, 03-appendix.pdf) when combining a dozen or more files so spotting the right sequence takes seconds.",
+      "Fix sideways scans before or after merging with [Rotate PDF](/rotate-pdf) if one scanned sheet was captured upside down or at 90 degrees.",
+      "Need to insert a document in the middle of an existing PDF? Use [Split PDF](/split-pdf) to divide the first PDF into two parts, then merge Part 1, your insert, and Part 2 in order.",
+      "If combining several scan-heavy files pushes the finished PDF above an email attachment cap, run the merged output through [Compress PDF](/compress-pdf) or stamp sequential numbers across the unified packet with [Page numbers](/page-numbers).",
+    ],
+    limitsHeading: "Supported formats, limits, and file handling",
     limits:
-      "Password-protected PDFs are rejected. The merge keeps the page order you set, but it does not redesign the pages or repair a damaged file.",
+      "Merge PDF accepts genuine .pdf files only—at least 2 and up to 20 PDFs per task. Each individual PDF can be up to 25 MB and up to 150 pages, with a 100 MB combined upload limit per task. Because the 150-page check applies to each input PDF individually, your merged output can exceed 150 pages when joining several multi-page documents.",
+    detailsParagraphs: [
+      "Mixed page sizes and orientations (for example, an A4 portrait contract followed by a wide landscape spreadsheet export) are preserved page by page without cropping. Keep in mind that the merger joins visual pages only: interactive outline bookmarks, document-level JavaScript, and duplicate fillable form field names are not merged or rewritten.",
+      "Common upload errors happen when one file in the batch is encrypted, corrupted, or actually a photo. Unlock known passwords first with [Unlock PDF](/unlock-pdf), attempt structural recovery on unreadable files with [Repair PDF](/repair-pdf), or convert camera photos into PDFs first with [JPG to PDF](/jpg-to-pdf). For privacy, uploaded originals are deleted as soon as processing completes, and the merged download link expires automatically after about 1 hour.",
+    ],
+    faqsHeading: "Frequently asked questions",
     faqs: [
       {
         question: "Can I change the page order before merging?",
-        answer: "Yes. Drag the files into the order you want. The finished PDF follows that order from top to bottom.",
+        answer:
+          "Yes. Drag the files into the order you want on larger screens, or use the Up and Down arrow buttons next to each file. The finished PDF follows that exact file order from top to bottom.",
       },
       {
         question: "How many PDFs can I merge at once?",
-        answer: "You can add up to the file limit shown on the page. Each file also has to stay within the size and page limits.",
+        answer:
+          "You can merge between 2 and 20 PDF files in a single task, with each file up to 25 MB and 150 pages, and up to 100 MB across the whole upload. If you have more than 20 files, merge them in batches and combine the resulting PDFs.",
       },
       {
         question: "Does merging keep bookmarks and form fields?",
-        answer: "The tool joins the pages. It does not promise to keep bookmarks, comments, or interactive form fields.",
+        answer:
+          "The tool joins the pages cleanly in order. It does not copy interactive bookmark trees, comments, or merge interactive form fields across separate documents.",
+      },
+      {
+        question: "Does merging PDFs reduce text or image quality?",
+        answer:
+          "No. Pages are appended directly without rasterizing vector text or recompressing embedded images, so visual quality and text sharpness remain identical to your source PDFs.",
+      },
+      {
+        question: "Why was one of my PDFs rejected as password-protected or invalid?",
+        answer:
+          "Encrypted PDFs cannot be read without a password, and non-PDF or truncated files fail content validation. Remove a known password first using Unlock PDF, or run damaged files through Repair PDF before merging.",
+      },
+      {
+        question: "Are my uploaded PDFs deleted after merging?",
+        answer:
+          "Yes. Original uploaded files are deleted from the temporary job folder immediately after the merged PDF is created, and the finished download is removed automatically after about 1 hour.",
       },
     ],
-    related: ["split-pdf", "compress-pdf", "rotate-pdf"],
+    guideLink: {
+      to: "/blog/how-to-merge-pdf-online-free",
+      label: "Read the Merge PDF Guide",
+    },
+    related: ["split-pdf", "compress-pdf", "rotate-pdf", "page-numbers", "jpg-to-pdf", "unlock-pdf"],
   },
   "split-pdf": {
     heading: "Split PDF online",
@@ -62,43 +126,98 @@ export const toolContent: Record<string, ToolCopy> = {
         answer: "No. Split PDF takes one document so the page numbers stay clear.",
       },
     ],
+    guideLink: {
+      to: "/blog/how-to-split-pdf-extract-pages-securely",
+      label: "Read the Split PDF Guide",
+    },
     related: ["merge-pdf", "rotate-pdf", "pdf-to-jpg"],
   },
   "compress-pdf": {
     heading: "Compress PDF online",
+    limitSummary:
+      "Compress 1 to 20 PDF files per task — up to 25 MB and 150 pages per file, and up to 100 MB in total.",
+    howItWorksHeading: "How Compress PDF works",
     intro:
-      "Compress a PDF online when a file is too large to send. Photos and scanned images usually shrink the most. A PDF that is already small text may barely change.",
-    steps: [
-      "Add one or more PDFs.",
-      "Choose how small you want the file to get.",
-      "Download the result and check the size shown on the result page.",
+      "Compress a PDF online when a document is too large to email, upload to an application portal, or share quickly over mobile data. PDFs usually grow large because of high-megapixel scanned pages, embedded camera photos, duplicate font streams, or leftover editing objects.",
+    extraIntro: [
+      "BestConvert gives you three compression levels tailored to how your file was built. High quality tidies internal PDF streams, strips unused objects, and deflates font and image containers without visibly altering photos. Recommended also downsamples and recompresses heavy embedded images (targeting 120 DPI) while keeping digital text as crisp selectable vectors. Smallest size tests stronger image reduction (96 DPI) alongside a full-page raster candidate for image-heavy files, then automatically selects whichever valid output achieved the smallest byte count—and keeps your original file untouched if compression would not make it smaller.",
     ],
+    stepsHeading: "How to compress a PDF step by step",
+    steps: [
+      "Add between 1 and 20 PDF files (up to 25 MB and 150 pages each, 100 MB total).",
+      "Select High quality, Recommended, or Smallest size depending on how much image reduction you want.",
+      "Click Compress PDF to optimize your files on the server.",
+      "Check the final file size and savings note on the result screen, download your PDF (or ZIP for multiple files), and open it to verify clarity.",
+    ],
+    useCasesHeading: "When to use Compress PDF",
+    useCases: [
+      "Job, visa, and university portals: Shrink scanned diplomas, transcripts, ID documents, and resumes to fit strict upload caps (see our guide on [compressing PDFs under 100KB or 200KB](/blog/compress-pdf-under-100kb-200kb)).",
+      "Email attachments: Reduce multi-page proposals, signed agreements, and illustrated brochures so they stay comfortably below common 10 MB to 25 MB mail server limits.",
+      "Messaging and mobile sharing: Make manuals, invoices, and school handouts faster to send and open over WhatsApp, Telegram, Slack, or metered cellular connections.",
+      "Website downloads: Optimize public PDFs—such as restaurant menus, product catalogs, or event programs—so visitors on phones load them faster.",
+      "Batch archive cleanup: Upload up to 20 scanned statements at once and download all optimized copies together in a single ZIP archive.",
+    ],
+    tipsHeading: "Practical tips for choosing quality and checking results",
+    tips: [
+      "Start with Recommended for mixed text-and-photo documents: selectable text and vector logos remain sharp while embedded photographs drop significantly in size.",
+      "Use Smallest size only when hitting a strict portal cap on scanned pages, because aggressive JPEG compression and 96 DPI downsampling will visibly soften fine details and convert pages with images into compressed page bitmaps.",
+      "Avoid printing digital documents just to scan them back in—converting directly from [Word to PDF](/word-to-pdf) or extracting only required pages with [Split PDF](/split-pdf) produces much smaller, sharper PDFs.",
+      "Always inspect the downloaded PDF at 100% zoom before submitting it to an official portal, checking that small footnotes, signatures, stamps, and QR or barcodes remain easy to read.",
+    ],
+    limitsHeading: "Supported formats, limits, and what to expect",
     limits:
-      "Compression can make pictures look softer. It cannot shrink every file, and it does not unlock a password-protected PDF.",
+      "Compress PDF accepts 1 to 20 genuine .pdf files per task, up to 25 MB and 150 pages per PDF, and up to 100 MB total per upload. One input PDF returns a direct .pdf download; compressing two or more PDFs returns a .zip archive containing each compressed file.",
+    detailsParagraphs: [
+      "How much a file shrinks depends entirely on what is inside it—no honest tool can guarantee a fixed compression percentage or target kilobyte size. Scanned color pages and uncompressed smartphone photos often shrink dramatically, whereas a short, text-only PDF exported cleanly from Word or LaTeX may already be near its minimum size. When no smaller output is possible, the result panel lets you know that the size stayed about the same.",
+      "Password-protected PDFs are rejected—if you know the password and have permission, remove encryption first with [Unlock PDF](/unlock-pdf) and optionally re-encrypt afterward with [Protect PDF](/protect-pdf). Damaged PDFs that fail validation can be checked with [Repair PDF](/repair-pdf). Uploaded originals are deleted immediately after processing finishes, and finished downloads expire automatically after about 1 hour.",
+    ],
+    faqsHeading: "Frequently asked questions",
     faqs: [
       {
         question: "Why is my compressed PDF almost the same size?",
-        answer: "Text and files that are already compressed have little left to remove. The result page tells you when the size stayed about the same.",
+        answer:
+          "Text-only PDFs and files whose images are already heavily compressed have very little redundant data left to remove. Rather than returning a bloated file, BestConvert keeps the compact version and notes on the result screen that the size stayed about the same.",
       },
       {
         question: "Will the text stay readable?",
-        answer: "The stronger settings reduce image quality first. Text that is already compact usually stays readable, but a very small setting can soften pictures.",
+        answer:
+          "In High quality and Recommended modes, digital vector text is not rasterized and stays crisp at any zoom level while embedded images are optimized. Smallest size applies stronger 96 DPI reduction to image-containing PDFs, which can soften scanned text and photos.",
       },
       {
         question: "Can I compress several PDFs together?",
-        answer: "Yes, up to the file limit shown on the page. Each PDF is compressed and returned for download.",
+        answer:
+          "Yes. You can add up to 20 PDF files in one task (up to 25 MB and 150 pages per file, and 100 MB total). Multiple compressed PDFs are packaged into a single ZIP download.",
+      },
+      {
+        question: "Which compression level should I choose?",
+        answer:
+          "Choose Recommended for everyday email and portal uploads, High quality when preserving photo sharpness matters most, and Smallest size when shrinking large scans as much as possible is more important than fine image detail.",
+      },
+      {
+        question: "Can compression accidentally make my PDF larger?",
+        answer:
+          "No. The server compares every compressed candidate against your original file byte-for-byte and keeps the original if re-encoding would increase the file size.",
+      },
+      {
+        question: "How are my files handled for privacy?",
+        answer:
+          "Files are processed in an isolated temporary folder on the server. Your uploaded originals are deleted right after compression completes, and the download link is automatically deleted after about 1 hour.",
       },
     ],
-    related: ["merge-pdf", "pdf-to-jpg", "split-pdf"],
+    guideLink: {
+      to: "/blog/how-to-compress-pdf-online-free",
+      label: "Read the PDF Compression Guide",
+    },
+    related: ["merge-pdf", "split-pdf", "pdf-to-jpg", "jpg-to-pdf", "word-to-pdf", "unlock-pdf"],
   },
   "rotate-pdf": {
     heading: "Rotate PDF pages online",
     intro:
       "Rotate PDF pages that were scanned sideways or upside down. Turn every page, or list only the pages that need a quarter, half, or three-quarter turn.",
     steps: [
-      "Add a PDF.",
+      "Add 1 to 20 PDF files.",
       "Choose 90, 180, or 270 degrees clockwise.",
-      "Leave the page list empty for every page, or enter the pages to rotate, then download.",
+      "Keep All pages selected to turn every page, or choose Custom range and enter the page numbers to rotate, then download.",
     ],
     limits:
       "Rotation is clockwise only. Pages you do not list stay as they are. A password-protected PDF is rejected.",
@@ -120,57 +239,159 @@ export const toolContent: Record<string, ToolCopy> = {
   },
   "pdf-to-jpg": {
     heading: "PDF to JPG converter",
+    limitSummary:
+      "Convert 1 PDF at a time — up to 25 MB and up to 150 pages per document.",
+    howItWorksHeading: "How PDF to JPG conversion works",
     intro:
-      "Convert PDF pages to JPG images when you need a picture of each page. Choose screen, standard, or high resolution. One page downloads as a JPG. Several pages come in a ZIP.",
-    steps: [
-      "Add one PDF.",
-      "Choose the resolution and, if you want, a page range.",
-      "Download the JPG or the ZIP of images.",
+      "Convert PDF pages into standard JPG images when you need a flat, universally viewable picture of one page or an entire document. You pick the output resolution and page range, and BestConvert renders each selected page into an optimized RGB JPEG.",
+    extraIntro: [
+      "During conversion, the server renders every chosen page—including embedded fonts, vector diagrams, tables, highlights, and transparent overlays—into a clean raster image at 96, 150, or 200 DPI. Converting a single page gives you an immediate .jpg download, while converting two or more pages bundles the numbered images (page-001.jpg, page-002.jpg, and so on) into a single .zip archive.",
     ],
+    stepsHeading: "How to convert PDF to JPG step by step",
+    steps: [
+      "Select one PDF file (up to 25 MB and 150 pages) or drop it into the upload area.",
+      "Pick an image resolution: Screen (96 DPI), Standard (150 DPI), or High (200 DPI).",
+      "Keep All pages selected to export the full document, or choose Custom range and enter pages like 1, 3-5.",
+      "Click Convert to JPG and download your single .jpg image or .zip archive of page images.",
+    ],
+    useCasesHeading: "When JPG images are more useful than a PDF",
+    useCases: [
+      "Social media and announcements: Share an event flyer, restaurant menu, certificate, or schedule on Instagram, Facebook, LinkedIn, or community boards that accept images rather than PDF files.",
+      "Inserting pages into documents and slides: Drop a rendered chart, architectural drawing, or signed form page directly into Word, Google Docs, Notion, or web articles as a standard image.",
+      "Instant previews in chat apps: Send a single invoice page, timetable, or ticket screenshot in messaging threads so recipients can read it inline without opening a separate PDF viewer.",
+      "Website thumbnails and cover previews: Generate crisp cover-page previews (using Custom range: 1) for e-books, whitepapers, and downloadable reports.",
+      "Locking complex visual layouts: Share pages containing custom typography or intricate vector artwork without worrying about missing fonts in older PDF readers.",
+    ],
+    tipsHeading: "Practical tips for resolution and page ranges",
+    tips: [
+      "Match DPI to how the image will be viewed: Screen (96 DPI) keeps file sizes light for thumbnails and quick previews, Standard (150 DPI) balances clarity and size for everyday sharing, and High (200 DPI) preserves sharper small text, tables, and fine line art.",
+      "Use Custom range (for example, 1 or 4-6) when you only need a cover or specific exhibit from a long report—extracting a single page downloads directly as a .jpg without needing to unzip an archive.",
+      "Straighten sideways scans first with [Rotate PDF](/rotate-pdf) before converting so every exported JPG image lands right-side up.",
+      "Remember that a JPG is a flat pixel picture rather than an editable text document—if you actually want to edit paragraphs or spreadsheet cells, use [PDF to Word](/pdf-to-word) or [PDF to Excel](/pdf-to-excel) instead.",
+    ],
+    limitsHeading: "Supported formats, limits, and file handling",
     limits:
-      "The JPG is a picture of the page. Text in the image cannot be edited as a document, and a higher resolution makes a larger file.",
+      "PDF to JPG processes 1 genuine .pdf file per task, up to 25 MB and up to 150 pages. Output images are saved in RGB JPEG format (.jpg), packed into a .zip archive whenever two or more pages are exported. Extremely large poster or blueprint pages that would exceed the 40-megapixel safety cap are automatically scaled down so conversion finishes reliably, and a note is shown on the result screen.",
+    detailsParagraphs: [
+      "Common errors occur when a custom page range is typed backwards (such as 5-2 instead of 2-5), references a page number beyond the end of the PDF, or when the uploaded PDF is encrypted. Unlock password-protected documents you are authorized to open using [Unlock PDF](/unlock-pdf), or recover unreadable files first with [Repair PDF](/repair-pdf).",
+      "For your privacy, the uploaded PDF is deleted from temporary storage as soon as image rendering finishes, and your JPG or ZIP download is automatically deleted after about 1 hour.",
+    ],
+    faqsHeading: "Frequently asked questions",
     faqs: [
       {
         question: "Do I get one image per page?",
-        answer: "Yes. Each selected page becomes its own JPG.",
+        answer:
+          "Yes. Each selected PDF page is rendered as its own separate JPG image. It does not extract individual embedded photos from inside a page.",
       },
       {
         question: "Which resolution should I choose?",
-        answer: "Screen is smaller. Standard fits most sharing. High keeps more detail and creates a larger image.",
+        answer:
+          "Choose Screen (96 DPI) for lightweight web thumbnails, Standard (150 DPI) for balanced everyday sharing, or High (200 DPI) for sharper text, dense tables, and zoomable detail—keeping in mind that higher DPI creates larger JPG files.",
       },
       {
         question: "Can I turn the JPG files back into a PDF?",
-        answer: "Yes. Use JPG to PDF after you have the images.",
+        answer:
+          "Yes. Upload up to 20 JPG images into JPG to PDF to arrange them in order and compile them back into a single PDF.",
+      },
+      {
+        question: "Why did my download come as a ZIP file instead of a JPG?",
+        answer:
+          "When you convert a single page (either a 1-page PDF or a Custom range of one page), the image downloads directly as a .jpg file. When two or more pages are converted, BestConvert packages all numbered JPGs into one convenient .zip file.",
+      },
+      {
+        question: "Can I convert only specific pages instead of the whole PDF?",
+        answer:
+          "Yes. Switch Pages from All pages to Custom range and enter page numbers or ranges separated by commas, such as 1, 3-5, 10.",
+      },
+      {
+        question: "Can I convert more than one PDF at the same time?",
+        answer:
+          "PDF to JPG converts one PDF per task so page numbering and custom ranges stay unambiguous. If you want to batch-convert pages from several PDFs at once, merge them first with Merge PDF.",
       },
     ],
-    related: ["jpg-to-pdf", "compress-pdf", "pdf-to-word"],
+    guideLink: {
+      to: "/blog/how-to-convert-pdf-to-jpg-online-free",
+      label: "Read the PDF to JPG Guide",
+    },
+    related: ["jpg-to-pdf", "compress-pdf", "split-pdf", "rotate-pdf", "pdf-to-word", "unlock-pdf"],
   },
   "jpg-to-pdf": {
     heading: "JPG to PDF converter",
+    limitSummary:
+      "Combine 1 to 20 JPG or JPEG images per task — up to 25 MB per image and up to 100 MB in total.",
+    howItWorksHeading: "How JPG to PDF conversion works",
     intro:
-      "Convert JPG and JPEG images into one PDF. Put the pictures in order, then fit the page to each image or place them on A4 or US Letter.",
-    steps: [
-      "Add one or more .jpg or .jpeg files.",
-      "Drag them into the order you want.",
-      "Choose the page size and download the PDF.",
+      "Turn between 1 and 20 JPG or JPEG images into a single, cleanly ordered PDF document. Whether you photographed multi-page forms on your phone or scanned receipts on a flatbed scanner, you control the exact sequence and page layout before building the PDF.",
+    extraIntro: [
+      "When you upload images, BestConvert verifies genuine JPEG file headers (not just the filename), automatically reads camera EXIF orientation metadata so vertical phone photos stand upright instead of sideways, and places each image onto its own page in RGB color. Choose Fit image for borderless pages tailored to each photo's dimensions, or standardize every page on A4 or US Letter paper with customizable orientation and margins.",
     ],
+    stepsHeading: "How to convert JPG to PDF step by step",
+    steps: [
+      "Select 1 to 20 .jpg or .jpeg files (up to 25 MB per image, 100 MB total) or drag them into the dropzone.",
+      "Arrange your page sequence by dragging files on desktop or tapping the Up and Down arrows on mobile.",
+      "Choose a Page size: Fit image, A4, or Letter. If you pick A4 or Letter, also choose Portrait or Landscape orientation and None, Small, or Medium margins.",
+      "Click Create PDF and download your finished bestconvert-images.pdf document.",
+    ],
+    useCasesHeading: "When image-to-PDF conversion is useful",
+    useCases: [
+      "Application and portal submissions: Combine front-and-back ID photos, signed forms, and certificates into one PDF when government, banking, or university portals only accept a single PDF upload.",
+      "Expense reports and bookkeeping: Assemble smartphone photos of meal, taxi, and supplier receipts in date order into a neat multi-page reimbursement packet.",
+      "Handwritten notes and assignments: Compile photographed notebook pages, math worksheets, or whiteboard sketches into one sequential PDF for class submission.",
+      "Visual portfolios and proof sheets: Package photography selects, design mockups, or property inspection photos into one easy-to-scroll PDF handout.",
+      "Printable archival copies: Place uneven image scans onto uniform A4 or US Letter pages with clean margins so office printers produce consistent sheets.",
+    ],
+    tipsHeading: "Practical tips for preparing a professional PDF",
+    tips: [
+      "Photograph paper documents straight from above in even daylight to avoid harsh shadows and skewed edges—see our detailed guide on [preparing, cropping, and reordering JPG images before merging](/blog/prepare-jpg-images-before-merging-pdf).",
+      "Choose A4 or Letter with Small margins whenever your photos have different dimensions or will be printed; choose Fit image when sharing slides, artwork, or screenshots meant for full-bleed screen viewing.",
+      "Need to combine more than 20 JPGs into one document? Convert them in batches of up to 20 images, then join the resulting PDFs in seconds with [Merge PDF](/merge-pdf).",
+      "Want Ctrl+F text search or a smaller file size afterward? Run [OCR PDF](/ocr-pdf) on the generated PDF to add a searchable text layer, or pass photo-heavy outputs through [Compress PDF](/compress-pdf).",
+    ],
+    limitsHeading: "Supported formats, limits, and file handling",
     limits:
-      "Only JPG and JPEG files are accepted. PNG, HEIC, and other image types are rejected. The PDF contains the pictures; it does not run OCR.",
+      "JPG to PDF strictly accepts genuine .jpg and .jpeg files—between 1 and 20 images per task, up to 25 MB and 40 megapixels per image, and up to 100 MB across the entire upload. PNG, WebP, HEIC, GIF, and renamed non-JPEG files are rejected during content inspection. Each uploaded image becomes one page in the resulting PDF.",
+    detailsParagraphs: [
+      "In A4 and Letter modes, images are scaled proportionally and centered inside the printable area so photos are never stretched or cropped. If an older scanner saved a photo upside down without EXIF rotation tags, you can turn specific pages afterward using [Rotate PDF](/rotate-pdf), or add password protection before sharing with [Protect PDF](/protect-pdf).",
+      "All uploaded JPG originals are deleted from the server immediately once your PDF is generated, and the finished PDF download expires and is removed automatically after about 1 hour.",
+    ],
+    faqsHeading: "Frequently asked questions",
     faqs: [
       {
-        question: "Can I add a PNG?",
-        answer: "No. This tool accepts .jpg and .jpeg files only. The file contents are checked, not just the name.",
+        question: "Can I add a PNG, WebP, or HEIC image?",
+        answer:
+          "No. This tool accepts genuine .jpg and .jpeg files only, verified from the file's binary header rather than just its filename extension. Convert PNG, WebP, or HEIC images to JPG first before uploading.",
       },
       {
-        question: "Can I put several photos in one PDF?",
-        answer: "Yes. Add the images, arrange them, and they are placed in that order.",
+        question: "How many JPG images can I put in one PDF?",
+        answer:
+          "You can upload and reorder between 1 and 20 JPG or JPEG images in a single task (up to 25 MB per image and 100 MB total). For larger sets, create multiple PDFs and join them with Merge PDF.",
       },
       {
-        question: "What does fit the page mean?",
-        answer: "Each page matches its image. A4 and Letter put the image on a standard paper size instead.",
+        question: "What does Fit image mean compared to A4 or Letter?",
+        answer:
+          "Fit image sizes each PDF page to match the exact proportions of its photo with no white borders. A4 and Letter place every photo centered onto a standard paper sheet, with your choice of Portrait or Landscape orientation and None, Small, or Medium margins.",
+      },
+      {
+        question: "Will vertical smartphone photos appear sideways in the PDF?",
+        answer:
+          "No. BestConvert automatically applies camera EXIF orientation metadata before placing each image, so upright phone photos stay upright. If a scan was saved sideways without EXIF data, fix that page afterward with Rotate PDF.",
+      },
+      {
+        question: "Does JPG to PDF make scanned text selectable or searchable?",
+        answer:
+          "JPG to PDF places your pictures onto PDF pages without altering the image content. If you want selectable or searchable text on scanned pages, run the finished file through OCR PDF.",
+      },
+      {
+        question: "Are my uploaded photos kept on the server?",
+        answer:
+          "No. Uploaded images are removed as soon as the PDF is built, and the temporary download link is deleted automatically after about 1 hour.",
       },
     ],
-    related: ["pdf-to-jpg", "merge-pdf", "html-to-pdf"],
+    guideLink: {
+      to: "/blog/how-to-convert-jpg-to-pdf-online-free",
+      label: "Read the JPG to PDF Guide",
+    },
+    related: ["pdf-to-jpg", "merge-pdf", "compress-pdf", "ocr-pdf", "rotate-pdf", "protect-pdf"],
   },
   "pdf-to-word": {
     heading: "PDF to Word converter",
@@ -182,7 +403,7 @@ export const toolContent: Record<string, ToolCopy> = {
       "Open the DOCX and check headings, tables, and spacing before you share it.",
     ],
     limits:
-      "Scanned pages without selectable text are not read, because OCR is not available. Columns, text boxes, and tight layouts can move.",
+      "Scanned pages without selectable text require [OCR PDF](/ocr-pdf) first. Columns, text boxes, and tight layouts can move.",
     faqs: [
       {
         question: "Will the Word file look exactly like the PDF?",
@@ -190,7 +411,7 @@ export const toolContent: Record<string, ToolCopy> = {
       },
       {
         question: "Can it convert a scanned PDF?",
-        answer: "No. A scan without selectable text needs OCR, and OCR is not available yet.",
+        answer: "Not directly. Scanned pages are images without selectable text—run OCR PDF first to add a searchable text layer before converting to Word.",
       },
       {
         question: "Which Word format do I download?",
@@ -251,6 +472,10 @@ export const toolContent: Record<string, ToolCopy> = {
         answer: "Simple tables usually do. Complex or nested tables can shift and should be reviewed.",
       },
     ],
+    guideLink: {
+      to: "/blog/convert-pdf-tables-to-excel-cleanly",
+      label: "Read the PDF to Excel Guide",
+    },
     related: ["excel-to-pdf", "pdf-to-word", "pdf-to-powerpoint"],
   },
   "excel-to-pdf": {
@@ -398,7 +623,7 @@ export const toolContent: Record<string, ToolCopy> = {
       "Review your changes and save the edited PDF.",
     ],
     limits:
-      "Existing text can only be replaced where the PDF contains selectable text. Scanned pages (images) require OCR first, and replaced text uses standard PDF fonts rather than proprietary embedded fonts.",
+      "Edit PDF accepts 1 PDF (up to 25 MB and 150 pages) plus up to 19 PNG/JPG overlay images (up to 20 files and 100 MB in total, 25 MB and 40 megapixels per image, up to 200 edit elements). Existing text can only be replaced where the PDF contains selectable text; scanned pages require OCR first.",
     faqs: [
       {
         question: "Can I edit existing text in any PDF?",
@@ -425,7 +650,7 @@ export const toolContent: Record<string, ToolCopy> = {
       "Apply the watermark and download the updated PDF.",
     ],
     limits:
-      "Image watermarks accept PNG, JPG, and JPEG files. Watermarks are layered onto the page and are not removable once flattened into the downloaded PDF.",
+      "Watermark PDF accepts 1 PDF (up to 25 MB and 150 pages) plus, in image mode, 1 PNG or JPG watermark image (up to 25 MB and 40 megapixels, within the 100 MB task limit). Watermarks are flattened onto the page in the downloaded PDF.",
     faqs: [
       {
         question: "Can I use my own logo as a watermark?",
@@ -587,7 +812,7 @@ export const toolContent: Record<string, ToolCopy> = {
       "Place, move, and resize the signature on the page, then click Sign PDF.",
     ],
     limits:
-      "This tool adds a visual image-based signature to the PDF. It does not issue a cryptographic X.509 digital certificate.",
+      "Sign PDF accepts 1 PDF (up to 25 MB and 150 pages) plus 1 drawn or uploaded PNG/JPG signature image (up to 25 MB and 40 megapixels, within the 100 MB task limit, up to 50 placements). Signatures are visual images rather than cryptographic X.509 digital certificates.",
     faqs: [
       {
         question: "Is this a visual signature or a cryptographic digital signature?",

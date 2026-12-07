@@ -59,50 +59,53 @@ def _to_pdf(source: Path, directory: Path, timeout: int) -> Path:
     user_dir = profile / "user"
     user_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (user_dir / "registrymodifications.xcu").write_text(_MACRO_LOCK, encoding="utf-8")
-    env = {
-        "HOME": str(work),
-        "TMPDIR": str(work),
-        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-        "LANG": "C.UTF-8",
-        "SAL_USE_VCLPLUGIN": "svp",
-    }
-    inherited = os.environ.get("PATH")
-    if inherited:
-        env["PATH"] = inherited
-    result = run_command(
-        [
-            binary,
-            "--headless",
-            "--norestore",
-            "--nolockcheck",
-            "--nologo",
-            "--nofirststartwizard",
-            f"-env:UserInstallation={profile.resolve().as_uri()}",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(out_dir),
-            str(source.resolve()),
-        ],
-        timeout=timeout,
-        cwd=work,
-        env=env,
-    )
-    produced = _find_pdf(out_dir, source.stem)
-    if produced is None or result.returncode != 0:
-        logger.warning(
-            "libreoffice failed code=%s stderr=%s",
-            result.returncode,
-            result.stderr[-300:].decode("utf-8", errors="replace"),
-        )
-        shutil.rmtree(work, ignore_errors=True)
-        raise ProcessingFailedError(
-            "We couldn't convert that document. It may use a feature this converter doesn't support."
-        )
     destination = directory / "output.pdf"
-    produced.replace(destination)
-    shutil.rmtree(work, ignore_errors=True)
+    try:
+        (user_dir / "registrymodifications.xcu").write_text(_MACRO_LOCK, encoding="utf-8")
+        env = {
+            "HOME": str(work),
+            "TMPDIR": str(work),
+            "TEMP": str(work),
+            "TMP": str(work),
+            "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+            "LANG": "C.UTF-8",
+            "SAL_USE_VCLPLUGIN": "svp",
+        }
+        inherited = os.environ.get("PATH")
+        if inherited:
+            env["PATH"] = inherited
+        result = run_command(
+            [
+                binary,
+                "--headless",
+                "--norestore",
+                "--nolockcheck",
+                "--nologo",
+                "--nofirststartwizard",
+                f"-env:UserInstallation={profile.resolve().as_uri()}",
+                "--convert-to",
+                "pdf",
+                "--outdir",
+                str(out_dir),
+                str(source.resolve()),
+            ],
+            timeout=timeout,
+            cwd=work,
+            env=env,
+        )
+        produced = _find_pdf(out_dir, source.stem)
+        if produced is None or result.returncode != 0:
+            logger.warning(
+                "libreoffice failed code=%s stderr=%s",
+                result.returncode,
+                result.stderr[-300:].decode("utf-8", errors="replace"),
+            )
+            raise ProcessingFailedError(
+                "We couldn't convert that document. It may use a feature this converter doesn't support."
+            )
+        produced.replace(destination)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     if not destination.is_file() or not destination.read_bytes()[:5].startswith(b"%PDF"):
         destination.unlink(missing_ok=True)
         raise ProcessingFailedError(

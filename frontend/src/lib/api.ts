@@ -13,6 +13,8 @@ export type Limits = {
   max_total_size_mb: number;
   max_files: number;
   max_pages: number;
+  max_image_pixels?: number;
+  max_html_url_response_mb?: number;
   job_ttl_seconds: number;
 };
 
@@ -27,6 +29,8 @@ export const defaultLimits: Limits = {
   max_total_size_mb: 100,
   max_files: 20,
   max_pages: 150,
+  max_image_pixels: 40_000_000,
+  max_html_url_response_mb: 10,
   job_ttl_seconds: 3600,
 };
 

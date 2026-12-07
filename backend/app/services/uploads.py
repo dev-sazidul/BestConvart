@@ -55,9 +55,18 @@ def sniff(path: Path) -> str:
     return "unknown"
 
 
-async def write_limited(upload: UploadFile, dest: Path, max_bytes: int, label: str) -> int:
+async def write_limited(
+    upload: UploadFile,
+    dest: Path,
+    max_bytes: int,
+    label: str,
+    *,
+    max_total_remaining: int | None = None,
+    max_total_mb: int | None = None,
+) -> int:
     size = 0
     limit_mb = max(1, max_bytes // (1024 * 1024))
+    total_mb = max(1, max_total_mb or limit_mb)
     try:
         with dest.open("wb") as handle:
             while True:
@@ -68,6 +77,10 @@ async def write_limited(upload: UploadFile, dest: Path, max_bytes: int, label: s
                 if size > max_bytes:
                     raise FileTooLargeError(
                         f"“{label}” is larger than the {limit_mb} MB limit."
+                    )
+                if max_total_remaining is not None and size > max_total_remaining:
+                    raise TotalTooLargeError(
+                        f"Those files add up to more than {total_mb} MB. Remove one and try again."
                     )
                 handle.write(chunk)
     except Exception:
@@ -163,22 +176,36 @@ async def collect_files(
     kind: str,
     min_files: int,
     min_message: str,
+    initial_total: int = 0,
+    max_files: int | None = None,
+    too_many_message: str | None = None,
 ) -> list[SavedFile]:
     if len(uploads) == 0:
         raise EmptyUploadError(min_message)
     if len(uploads) < min_files:
         raise EmptyUploadError(min_message)
-    if len(uploads) > settings.max_files:
-        raise TooManyFilesError(f"You can upload up to {settings.max_files} files at once.")
+    limit_files = settings.max_files if max_files is None else max_files
+    if len(uploads) > limit_files:
+        raise TooManyFilesError(
+            too_many_message or f"You can upload up to {limit_files} files at once."
+        )
 
     saved: list[SavedFile] = []
-    total = 0
+    total = initial_total
     inputs = directory / "inputs"
     inputs.mkdir(parents=True, exist_ok=True)
     for index, upload in enumerate(uploads, start=1):
         label = safe_display_name(upload.filename, f"File {index}")
         target = inputs / f"input-{index:02d}"
-        size = await write_limited(upload, target, settings.max_file_bytes, label)
+        remaining_total = settings.max_total_bytes - total
+        size = await write_limited(
+            upload,
+            target,
+            settings.max_file_bytes,
+            label,
+            max_total_remaining=remaining_total,
+            max_total_mb=settings.max_total_size_mb,
+        )
         total += size
         if total > settings.max_total_bytes:
             raise TotalTooLargeError(
@@ -209,7 +236,14 @@ async def collect_files(
             )
             saved.append(SavedFile(target, label, size, None))
         elif kind in _OFFICE_KINDS:
-            target = await asyncio.to_thread(prepare_office, target, label, _OFFICE_KINDS[kind])
+            max_uncompressed = max(150 * 1024 * 1024, settings.max_file_bytes * 6)
+            target = await asyncio.to_thread(
+                prepare_office,
+                target,
+                label,
+                _OFFICE_KINDS[kind],
+                max_uncompressed_bytes=max_uncompressed,
+            )
             saved.append(SavedFile(target, label, size, None))
         elif kind == "html":
             target = await asyncio.to_thread(prepare_html, target, label)

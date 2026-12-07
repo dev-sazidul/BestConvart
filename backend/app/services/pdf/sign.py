@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.errors import AppError, InvalidOptionError, ProcessingFailedError
 from app.services.jobs import ProcessResult, SavedFile
@@ -54,7 +54,8 @@ def sign_pdf(
     output = directory / "output.pdf"
     try:
         with Image.open(signature_image.path) as raw_img:
-            rgba = raw_img.convert("RGBA")
+            transposed = ImageOps.exif_transpose(raw_img) or raw_img
+            rgba = transposed.convert("RGBA")
             buf = io.BytesIO()
             rgba.save(buf, format="PNG")
             sig_bytes = buf.getvalue()
@@ -62,8 +63,13 @@ def sign_pdf(
         doc = pymupdf.open(source.path)
         try:
             placements = _parse_placements(placements_json, doc.page_count)
+            wrapped_pages: set[int] = set()
             for item in placements:
-                page = doc[int(item["page"]) - 1]
+                p_idx = int(item["page"]) - 1
+                page = doc[p_idx]
+                if p_idx not in wrapped_pages:
+                    page.wrap_contents()
+                    wrapped_pages.add(p_idx)
                 rect = page.rect
                 x0 = rect.x0 + float(item["x"]) * rect.width
                 y0 = rect.y0 + float(item["y"]) * rect.height

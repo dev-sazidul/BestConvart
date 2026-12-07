@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pymupdf
 
-from app.errors import AppError, InvalidOptionError, ProcessingFailedError
+from app.errors import AppError, InvalidOptionError, ProcessingFailedError, TooManyPagesError
 from app.services.jobs import ProcessResult, SavedFile
 from app.services.pdf.packaging import stem_name
 
@@ -33,8 +33,8 @@ def unlock_pdf(
             if doc.authenticate(password) == 0:
                 raise InvalidOptionError("The password is incorrect. Check it and try again.")
             if doc.page_count > max_pages:
-                raise InvalidOptionError(
-                    f"This PDF has {doc.page_count} pages. The limit is {max_pages} pages."
+                raise TooManyPagesError(
+                    f"“{source.display_name}” has {doc.page_count} pages. The limit is {max_pages} pages."
                 )
             doc.save(
                 output,

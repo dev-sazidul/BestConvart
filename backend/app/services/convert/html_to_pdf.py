@@ -11,6 +11,8 @@ so it cannot perform independent DNS lookups.
 from __future__ import annotations
 
 import logging
+import os
+import shutil
 from pathlib import Path
 
 import pymupdf
@@ -67,16 +69,28 @@ def _render(directory: Path, *, page_size: str, html: str | None, url: str | Non
     timeout_ms = max(1000, settings.html_navigation_timeout_seconds * 1000)
     timeout_s = max(5.0, float(settings.html_navigation_timeout_seconds))
     destination = directory / "output.pdf"
+    chrome_work = directory / "chrome-work"
+    chrome_work.mkdir(parents=True, exist_ok=True)
+    chrome_env = {
+        **os.environ,
+        "HOME": str(chrome_work),
+        "XDG_CACHE_HOME": str(chrome_work / "cache"),
+        "XDG_CONFIG_HOME": str(chrome_work / "config"),
+    }
+    nav_error: AppError | None = None
+    remote_bytes = 0
+    max_total_remote = settings.max_total_bytes
     try:
         from playwright.sync_api import TimeoutError as PlaywrightTimeout
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
+        shutil.rmtree(chrome_work, ignore_errors=True)
         raise ProcessingFailedError(
             "HTML to PDF needs Chromium, which is not installed on this server."
         ) from exc
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True, args=_CHROMIUM_ARGS)
+            browser = playwright.chromium.launch(headless=True, args=_CHROMIUM_ARGS, env=chrome_env)
             try:
                 context = browser.new_context(
                     java_script_enabled=url is not None,
@@ -87,18 +101,62 @@ def _render(directory: Path, *, page_size: str, html: str | None, url: str | Non
                 context.route_web_socket("**/*", lambda socket: socket.close())
                 page = context.new_page()
                 page.set_default_timeout(timeout_ms)
-                page.route(
-                    "**/*",
-                    lambda route: _route(
-                        route,
-                        allow_network=url is not None,
-                        timeout_s=timeout_s,
-                    ),
-                )
+
+                def handle_route(route) -> None:
+                    nonlocal nav_error, remote_bytes
+                    is_main_nav = (
+                        url is not None
+                        and route.request.is_navigation_request()
+                        and route.request.frame == page.main_frame
+                    )
+                    target = route.request.url
+                    if target.startswith(("about:", "data:", "blob:")):
+                        if url is not None or target.startswith(("about:", "data:")):
+                            route.continue_()
+                            return
+                        route.abort()
+                        return
+                    if url is None or target.startswith("file:"):
+                        route.abort()
+                        return
+                    if not is_main_nav and remote_bytes >= max_total_remote:
+                        route.abort()
+                        return
+                    try:
+                        status, resp_headers, body = fetch_pinned_public_url(
+                            target,
+                            method=route.request.method,
+                            headers=route.request.headers,
+                            timeout=min(15.0, timeout_s),
+                        )
+                    except AppError as exc:
+                        if is_main_nav and nav_error is None:
+                            nav_error = exc
+                        route.abort()
+                        return
+                    except Exception:
+                        route.abort()
+                        return
+
+                    if not is_main_nav and remote_bytes + len(body) > max_total_remote:
+                        route.abort()
+                        return
+                    remote_bytes += len(body)
+                    content_type = resp_headers.get("content-type", "application/octet-stream")
+                    route.fulfill(status=status, content_type=content_type, body=body)
+
+                page.route("**/*", handle_route)
                 if html is not None:
                     page.set_content(html, wait_until="domcontentloaded", timeout=timeout_ms)
                 else:
-                    page.goto(url or "", wait_until="load", timeout=timeout_ms)
+                    try:
+                        page.goto(url or "", wait_until="load", timeout=timeout_ms)
+                    except Exception:
+                        if nav_error is not None:
+                            raise nav_error from None
+                        raise
+                    if nav_error is not None:
+                        raise nav_error
                 page.pdf(
                     path=str(destination),
                     format="A4" if page_size == "a4" else "Letter",
@@ -120,38 +178,11 @@ def _render(directory: Path, *, page_size: str, html: str | None, url: str | Non
         raise ProcessingFailedError(
             "We couldn't render that page. Check the HTML or try a different address."
         ) from exc
+    finally:
+        shutil.rmtree(chrome_work, ignore_errors=True)
     if not destination.is_file() or not destination.read_bytes()[:5].startswith(b"%PDF"):
         raise ProcessingFailedError("We couldn't render that page. Check the HTML or try a different address.")
     return destination
-
-
-def _route(route, *, allow_network: bool, timeout_s: float) -> None:
-    target = route.request.url
-    if target.startswith(("about:", "data:", "blob:")):
-        if allow_network or target.startswith(("about:", "data:")):
-            route.continue_()
-            return
-        route.abort()
-        return
-    if not allow_network or target.startswith("file:"):
-        route.abort()
-        return
-    try:
-        status, resp_headers, body = fetch_pinned_public_url(
-            target,
-            method=route.request.method,
-            headers=route.request.headers,
-            timeout=min(15.0, timeout_s),
-        )
-    except AppError:
-        route.abort()
-        return
-    except Exception:
-        route.abort()
-        return
-
-    content_type = resp_headers.get("content-type", "application/octet-stream")
-    route.fulfill(status=status, content_type=content_type, body=body)
 
 
 def _pages(path: Path) -> int:

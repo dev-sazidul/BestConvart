@@ -22,8 +22,16 @@ The interface is original. It is not a copy of another product's brand.
 | PowerPoint to PDF | `/powerpoint-to-pdf` |
 | HTML to PDF | `/html-to-pdf` |
 | PDF to PDF/A | `/pdf-to-pdfa` |
+| Edit PDF | `/edit-pdf` |
+| Watermark PDF | `/watermark-pdf` |
+| Page numbers | `/page-numbers` |
+| Repair PDF | `/repair-pdf` |
+| OCR PDF | `/ocr-pdf` |
+| Protect PDF | `/protect-pdf` |
+| Unlock PDF | `/unlock-pdf` |
+| Sign PDF | `/sign-pdf` |
 
-Coming soon cards are visible in the catalog. They do not upload files.
+All 22 tools above are active and process files on the server.
 
 ## Requirements
 
@@ -114,13 +122,16 @@ docs/         API, database, and testing notes
 - Word, Excel, and PowerPoint files are converted with LibreOffice. Macros are not run.
 - HTML files are rendered without scripts or network access. A web address must be public http or https. Private and local addresses are blocked.
 - PDF/A is produced with Ghostscript and checked for a PDF/A marker, an output intent, the original page count, and a readable file. That is not a full ISO veraPDF certification.
-- OCR, editing, signatures, accounts, and payments are not in this release.
+- Edit PDF, Watermark PDF, and Sign PDF accept PNG/JPG overlay images validated against per-file (25 MB, 40 MP), 20-file total, and 100 MB total task limits.
+- User accounts and payments are not in this release.
 
 ## Default limits
 
 - 25 MB per file
-- 100 MB per task
-- 20 files
-- 150 pages
-- JPG and JPEG for JPG to PDF. PNG is not accepted there.
-- Resolutions of 96, 150, and 200 DPI
+- 100 MB per task (including secondary overlay images in Edit, Watermark, and Sign PDF)
+- 20 files per task on multi-file tools (1 primary file on single-file tools; up to 19 overlay images alongside 1 PDF in Edit PDF)
+- 150 pages per input PDF (Merge PDF validates each input PDF individually; Split PDF also caps total extracted pages at 150)
+- 10 MB per remote HTTP(S) response in HTML to PDF URL mode (with 100 MB cumulative resource cap)
+- 40 megapixels per image in JPG to PDF, Edit PDF, Watermark PDF, and Sign PDF
+- JPG and JPEG only for JPG to PDF (PNG is not accepted there)
+- Resolutions of 96, 150, and 200 DPI (150 and 200 DPI for OCR PDF)

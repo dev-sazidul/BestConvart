@@ -47,20 +47,29 @@ Download the result with `GET /api/v1/jobs/{job_id}/download`. The id must be th
 
 | Tool | Path | Files | Extra fields |
 | --- | --- | --- | --- |
-| Merge | `POST /api/v1/tools/merge` | 2 or more PDFs | none |
-| Split | `POST /api/v1/tools/split` | 1 PDF | `mode` (`ranges`, `pages`, `interval`), `ranges`, `interval`, `separate` (`true` or `false`) |
-| Compress | `POST /api/v1/tools/compress` | 1 or more PDFs | `quality` (`high`, `medium`, `low`) |
-| Rotate | `POST /api/v1/tools/rotate` | 1 or more PDFs | `angle` (`90`, `180`, `270`), `pages` (`all` or a range such as `1,3-5`) |
+| Merge | `POST /api/v1/tools/merge` | 2 to 20 PDFs (`150` pages per input PDF; merged output may exceed `150` pages) | none |
+| Split | `POST /api/v1/tools/split` | 1 PDF (`<= 150` input pages, `<= 150` total extracted pages) | `mode` (`ranges`, `pages`, `interval`), `ranges`, `interval`, `separate` (`true` or `false`) |
+| Compress | `POST /api/v1/tools/compress` | 1 to 20 PDFs | `quality` (`high`, `medium`, `low`) |
+| Rotate | `POST /api/v1/tools/rotate` | 1 to 20 PDFs | `angle` (`90`, `180`, `270`), `pages` (`all` or a range such as `1,3-5`) |
 | PDF to JPG | `POST /api/v1/tools/pdf-to-jpg` | 1 PDF | `dpi` (`96`, `150`, `200`), `pages` |
-| JPG to PDF | `POST /api/v1/tools/jpg-to-pdf` | 1 or more JPG or JPEG | `page_size` (`fit`, `a4`, `letter`), `orientation` (`portrait`, `landscape`), `margin` (`none`, `small`, `medium`) |
+| JPG to PDF | `POST /api/v1/tools/jpg-to-pdf` | 1 to `min(MAX_FILES, MAX_PAGES)` JPG or JPEG | `page_size` (`fit`, `a4`, `letter`), `orientation` (`portrait`, `landscape`), `margin` (`none`, `small`, `medium`) |
 | PDF to Word | `POST /api/v1/tools/pdf-to-word` | 1 PDF | none |
 | Word to PDF | `POST /api/v1/tools/word-to-pdf` | 1 DOC or DOCX | none |
 | PDF to Excel | `POST /api/v1/tools/pdf-to-excel` | 1 PDF | none |
 | Excel to PDF | `POST /api/v1/tools/excel-to-pdf` | 1 XLS or XLSX | none |
 | PDF to PowerPoint | `POST /api/v1/tools/pdf-to-powerpoint` | 1 PDF | `mode` (`editable` or `image`) |
 | PowerPoint to PDF | `POST /api/v1/tools/powerpoint-to-pdf` | 1 PPT or PPTX | none |
-| HTML to PDF | `POST /api/v1/tools/html-to-pdf` | 1 HTML file, or no file when `source` is `url` | `source` (`file` or `url`), `url`, `page_size` (`a4` or `letter`) |
+| HTML to PDF | `POST /api/v1/tools/html-to-pdf` | 1 HTML file (`<= 25 MB`), or no file when `source` is `url` (`<= 10 MB` per remote response) | `source` (`file` or `url`), `url`, `page_size` (`a4` or `letter`) |
 | PDF to PDF/A | `POST /api/v1/tools/pdf-to-pdfa` | 1 PDF | `level` (`1b`, `2b`, or `3b`) |
+| Edit PDF | `POST /api/v1/tools/edit` | 1 PDF + up to `MAX_FILES - 1` PNG/JPG `images` (`100 MB` total) | `operations` (JSON array, max 200 items) |
+| Watermark PDF | `POST /api/v1/tools/watermark` | 1 PDF + optional 1 PNG/JPG `watermark_image` (`100 MB` total) | `mode` (`text` or `image`), `text`, `font_size`, `color`, `opacity`, `rotation`, `position`, `pages`, `scale` |
+| Page numbers | `POST /api/v1/tools/page-numbers` | 1 PDF | `position`, `format`, `start_number`, `font`, `font_size`, `color`, `pages` |
+| Repair PDF | `POST /api/v1/tools/repair` | 1 PDF (`<= 25 MB`, recovered output `<= 150` pages) | none |
+| OCR PDF | `POST /api/v1/tools/ocr` | 1 PDF | `language`, `dpi` (`150` or `200`), `pages` |
+| Protect PDF | `POST /api/v1/tools/protect` | 1 unencrypted PDF | `user_password`, `owner_password`, `allow_print`, `allow_copy`, `allow_modify` |
+| Unlock PDF | `POST /api/v1/tools/unlock` | 1 encrypted PDF (`<= 150` pages) | `password`, `authorized` (`true`) |
+| Sign PDF | `POST /api/v1/tools/sign` | 1 PDF + 1 PNG/JPG `signature_image` (`100 MB` total) | `placements` (JSON array, max 50 items) |
+| Page preview | `POST /api/v1/tools/preview` | 1 PDF | `page`, `include_text` |
 
 Page numbers are 1-based. A range list looks like `1-3,5`.
 
@@ -85,9 +94,9 @@ Errors use this shape:
 | Code | When |
 | --- | --- |
 | `empty_upload` | No file, or fewer files than the tool requires |
-| `too_many_files` | More than the configured file count |
-| `file_too_large` | One file exceeds the per-file limit, or the whole request exceeds `MAX_REQUEST_MB` (checked by Next.js) |
-| `total_too_large` | The combined upload exceeds the total limit |
+| `too_many_files` | More than 1 file on a single-file tool, or more than `MAX_FILES` across a task (including Edit PDF overlay images) |
+| `file_too_large` | One file exceeds `MAX_FILE_SIZE_MB`, an Office archive expands past the uncompressed limit, an HTML URL response exceeds 10 MB, or the request exceeds `MAX_REQUEST_MB` (checked by Next.js) |
+| `total_too_large` | The combined upload (including secondary overlay images) or HTTP POST body exceeds `MAX_TOTAL_SIZE_MB` |
 | `unsupported_type` | The bytes are not a type this tool accepts |
 | `invalid_pdf` | The PDF header or structure is unreadable |
 | `invalid_document` | An office file is damaged or has too many internal parts |

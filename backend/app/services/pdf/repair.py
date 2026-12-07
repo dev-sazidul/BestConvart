@@ -53,7 +53,7 @@ def repair_pdf(source: SavedFile, directory: Path, *, max_pages: int) -> Process
 
     # Validate Stage 1 output; if invalid, fall back to Stage 2 (Ghostscript).
     if structural_ok:
-        page_count = _validate_output(output, max_pages)
+        page_count = _validate_output(output, max_pages, source.display_name)
         if page_count < 1:
             structural_ok = False
             output.unlink(missing_ok=True)
@@ -77,7 +77,7 @@ def repair_pdf(source: SavedFile, directory: Path, *, max_pages: int) -> Process
                 cwd=directory,
             )
             if result.returncode == 0 and gs_out.is_file() and gs_out.stat().st_size > 0:
-                page_count = _validate_output(gs_out, max_pages)
+                page_count = _validate_output(gs_out, max_pages, source.display_name)
                 if page_count >= 1:
                     gs_out.replace(output)
                     method = "ghostscript"
@@ -105,17 +105,23 @@ def repair_pdf(source: SavedFile, directory: Path, *, max_pages: int) -> Process
     )
 
 
-def _validate_output(path: Path, max_pages: int) -> int:
+def _validate_output(path: Path, max_pages: int, label: str = "Document") -> int:
     if not path.is_file() or path.stat().st_size < 10:
         return 0
     try:
         doc = pymupdf.open(path)
         try:
-            if doc.page_count < 1 or doc.page_count > max_pages:
+            if doc.page_count < 1:
                 return 0
+            if doc.page_count > max_pages:
+                raise TooManyPagesError(
+                    f"“{label}” has {doc.page_count} pages. The limit is {max_pages} pages."
+                )
             _ = doc[0].rect
             return int(doc.page_count)
         finally:
             doc.close()
+    except TooManyPagesError:
+        raise
     except Exception:
         return 0

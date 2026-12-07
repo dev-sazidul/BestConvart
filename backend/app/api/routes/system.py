@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes.tools import TOOL_CATALOG
 from app.schemas import LimitsResponse, MetaResponse, ToolInfo
+from app.services.convert.html_policy import MAX_HTML_URL_RESPONSE_MB
 
 router = APIRouter(tags=["system"])
 
@@ -29,6 +30,8 @@ def meta(request: Request) -> MetaResponse:
             max_total_size_mb=settings.max_total_size_mb,
             max_files=settings.max_files,
             max_pages=settings.max_pages,
+            max_image_pixels=settings.max_image_pixels,
+            max_html_url_response_mb=MAX_HTML_URL_RESPONSE_MB,
             job_ttl_seconds=settings.job_ttl_seconds,
         ),
         tools=[ToolInfo(**item) for item in TOOL_CATALOG],
