@@ -13,9 +13,17 @@ import { ToolOptionsForm } from "@/components/upload/ToolOptionsForm";
 import { Button } from "@/components/ui/Button";
 import { ApiError, postForm, type JobResult } from "@/lib/api";
 import {
+  resolveOutputKind,
+  trackConversionFailure,
+  trackConversionStart,
+  trackConversionSuccess,
+  trackFileUpload,
+} from "@/lib/ga";
+import {
   appendOptions,
   defaultOptions,
   fileCap,
+  isOverlayImageFile,
   matchesContent,
   needsContentCheck,
   unsupportedFileMessage,
@@ -72,6 +80,15 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
       ...items,
       ...checked.map((file) => ({ id: crypto.randomUUID(), file })),
     ];
+    if (checked.length > 0) {
+      trackFileUpload({
+        uploadId: crypto.randomUUID(),
+        tool,
+        fileCount: checked.length,
+        totalSizeBytes: checked.reduce((sum, file) => sum + file.size, 0),
+        uploadRole: "primary",
+      });
+    }
     setItems(next);
     setResult(null);
     const message = problem ?? contentError;
@@ -108,10 +125,20 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
   async function onProcess() {
     if (submitting.current || !tool.endpoint) return;
     const fileError = validateReady(items.map((item) => item.file), tool, limits, options);
-    const optionError = validateOptions(tool, options);
+    const optionError = validateOptions(tool, options, limits);
     const problem = fileError ?? optionError;
     if (problem) {
       setError(problem);
+      setPhase("error");
+      return;
+    }
+    if (
+      tool.slug === "watermark-pdf" &&
+      options.watermarkMode === "image" &&
+      options.watermarkImage &&
+      !(await isOverlayImageFile(options.watermarkImage))
+    ) {
+      setError(`“${options.watermarkImage.name}” needs to be a PNG or JPG image.`);
       setPhase("error");
       return;
     }
@@ -127,8 +154,32 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
       for (const item of items) form.append("files", item.file, item.file.name);
     }
     appendOptions(form, tool, options);
+    const attemptId = crypto.randomUUID();
+    const overlayBytes =
+      tool.slug === "watermark-pdf" && options.watermarkMode === "image" && options.watermarkImage
+        ? options.watermarkImage.size
+        : 0;
+    const inputFileCount = urlMode ? 0 : items.length + (overlayBytes > 0 ? 1 : 0);
+    const totalInputBytes = urlMode
+      ? 0
+      : items.reduce((sum, item) => sum + item.file.size, 0) + overlayBytes;
+    trackConversionStart({
+      attemptId,
+      tool,
+      fileCount: inputFileCount,
+      totalSizeBytes: totalInputBytes,
+      inputMode: urlMode ? "url" : "file",
+    });
     try {
       const job = await postForm(tool.endpoint, form, (ratio) => setProgress(ratio >= 1 ? 1 : ratio), controller.signal);
+      trackConversionSuccess({
+        attemptId,
+        jobId: job.job_id,
+        tool,
+        fileCount: inputFileCount,
+        outputSizeBytes: job.size_bytes,
+        outputKind: resolveOutputKind(job.meta.output_kind),
+      });
       setResult(job);
       setPhase("success");
     } catch (caught) {
@@ -136,6 +187,13 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
         setPhase(items.length ? "ready" : "idle");
         return;
       }
+      trackConversionFailure({
+        attemptId,
+        tool,
+        fileCount: inputFileCount,
+        errorCode: caught instanceof ApiError ? caught.code : "processing_failed",
+        httpStatus: caught instanceof ApiError ? caught.status : 0,
+      });
       setError(caught instanceof ApiError ? caught.message : "We couldn't process that file.");
       setPhase("error");
     } finally {
@@ -145,6 +203,19 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
   }
 
   function changeOptions(next: ToolOptions) {
+    if (
+      tool.slug === "watermark-pdf" &&
+      next.watermarkImage &&
+      next.watermarkImage !== options.watermarkImage
+    ) {
+      trackFileUpload({
+        uploadId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        totalSizeBytes: next.watermarkImage.size,
+        uploadRole: "overlay",
+      });
+    }
     const switchingToUrl = tool.slug === "html-to-pdf" && next.htmlSource === "url";
     if (switchingToUrl) setItems([]);
     setOptions(next);

@@ -189,6 +189,28 @@ def test_watermark_text_and_image(client):
     assert len(doc2[1].get_images()) == 0
     doc2.close()
 
+    # EXIF-rotated JPEG watermark (stored 160x50 with Orientation=6 -> upright 50x160)
+    raw_jpg = Image.new("RGB", (160, 50), (20, 100, 80))
+    exif = raw_jpg.getexif()
+    exif[274] = 6  # Rotate 90 CW
+    jbuf = io.BytesIO()
+    raw_jpg.save(jbuf, format="JPEG", exif=exif.tobytes())
+    res_exif = client.post(
+        "/api/v1/tools/watermark",
+        data={"mode": "image", "opacity": "0.8", "rotation": "0", "position": "center", "scale": "0.2", "pages": "1"},
+        files=[
+            ("files", ("doc.pdf", source, "application/pdf")),
+            ("watermark_image", ("phone.jpg", jbuf.getvalue(), "image/jpeg")),
+        ],
+    )
+    assert res_exif.status_code == 200, res_exif.text
+    exif_doc = pymupdf.open(stream=client.get(res_exif.json()["download_url"]).content, filetype="pdf")
+    xref = exif_doc[0].get_images()[0][0]
+    pix = pymupdf.Pixmap(exif_doc, xref)
+    # Transposed upright image is taller than wide (50x160)
+    assert pix.height > pix.width
+    exif_doc.close()
+
 
 def test_ocr_pdf_creates_searchable_pdf(client):
     # Create a scanned-style image-only PDF with clear text
@@ -316,3 +338,86 @@ def test_preview_sign_and_edit_pdf(client):
     assert "Added Note" in edit_doc[1].get_text()
     assert len(edit_doc[1].get_images()) >= 1
     edit_doc.close()
+
+
+def test_secondary_overlay_and_page_limits_on_new_tools(make_client):
+    from tests.factories import encrypted_pdf_bytes
+
+    # Tight limits: 1 MB per file, 1 MB total, max 3 files total, max 2 pages.
+    tight = make_client(MAX_FILE_SIZE_MB="1", MAX_TOTAL_SIZE_MB="1", MAX_FILES="3", MAX_PAGES="2")
+    base_pdf = pdf_bytes(["Page 1"])
+    # Pad valid PNG with an ancillary chunk (~700 KB) so PDF + 2 overlays or large PDF + overlay > 1 MB
+    small_png = _png_bytes(80, 40)
+    big_pdf = base_pdf + b"\n%" + (b"x" * 650_000) + b"\n"
+    raw = bytes(((i * 73 + 19) % 256 for i in range(400 * 400 * 4)))
+    big_png_img = Image.frombytes("RGBA", (400, 400), raw)
+    buf = io.BytesIO()
+    big_png_img.save(buf, format="PNG", compress_level=0)
+    heavy_png = buf.getvalue()
+    assert 400_000 < len(heavy_png) < 900_000
+
+    # Watermark PDF: primary (~650 KB) + watermark_image (~640 KB) > 1 MB total -> 413 total_too_large
+    wm_over = tight.post(
+        "/api/v1/tools/watermark",
+        data={"mode": "image", "opacity": "0.3", "rotation": "0", "position": "center", "scale": "0.3", "pages": "all"},
+        files=[
+            ("files", ("doc.pdf", big_pdf, "application/pdf")),
+            ("watermark_image", ("wm.png", heavy_png, "image/png")),
+        ],
+    )
+    assert wm_over.status_code == 413
+    assert wm_over.json()["error"]["code"] == "total_too_large"
+
+    # Sign PDF: combined PDF + signature > 1 MB total limit -> 413 total_too_large
+    placements = json.dumps([{"page": 1, "x": 0.2, "y": 0.2, "width": 0.2, "height": 0.1}])
+    sign_over = make_client(MAX_FILE_SIZE_MB="2", MAX_TOTAL_SIZE_MB="1", MAX_FILES="3", MAX_PAGES="2").post(
+        "/api/v1/tools/sign",
+        data={"placements": placements},
+        files=[
+            ("files", ("doc.pdf", big_pdf, "application/pdf")),
+            ("signature_image", ("sig.png", heavy_png, "image/png")),
+        ],
+    )
+    assert sign_over.status_code == 413
+    assert sign_over.json()["error"]["code"] == "total_too_large"
+
+    # Edit PDF: MAX_FILES=3 means 1 PDF + at most 2 overlay images; 3 overlay images -> 400 too_many_files
+    ops = json.dumps([{"type": "image", "page": 1, "x": 0.1, "y": 0.1, "width": 0.2, "height": 0.1, "image_index": 0}])
+    edit_too_many = tight.post(
+        "/api/v1/tools/edit",
+        data={"operations": ops},
+        files=[
+            ("files", ("doc.pdf", base_pdf, "application/pdf")),
+            ("images", ("1.png", small_png, "image/png")),
+            ("images", ("2.png", small_png, "image/png")),
+            ("images", ("3.png", small_png, "image/png")),
+        ],
+    )
+    assert edit_too_many.status_code == 400
+    assert edit_too_many.json()["error"]["code"] == "too_many_files"
+
+    # Unlock PDF: >2 pages returns too_many_pages (not invalid_option)
+    three_page_locked = pymupdf.open(stream=pdf_bytes(["P1", "P2", "P3"]), filetype="pdf")
+    locked_3p = three_page_locked.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        owner_pw="pw",
+        user_pw="pw",
+    )
+    three_page_locked.close()
+    unlock_over = tight.post(
+        "/api/v1/tools/unlock",
+        data={"password": "pw", "authorized": "true"},
+        files=_files(("locked3.pdf", locked_3p, "application/pdf")),
+    )
+    assert unlock_over.status_code == 400
+    assert unlock_over.json()["error"]["code"] == "too_many_pages"
+
+    # Repair PDF: >2 pages returns too_many_pages
+    valid_3p = pdf_bytes(["R1", "R2", "R3"])
+    damaged_3p = valid_3p[: valid_3p.rfind(b"xref")]
+    repair_over = tight.post(
+        "/api/v1/tools/repair",
+        files=_files(("damaged3.pdf", damaged_3p, "application/pdf")),
+    )
+    assert repair_over.status_code == 400
+    assert repair_over.json()["error"]["code"] == "too_many_pages"

@@ -210,6 +210,61 @@ def test_word_excel_and_powerpoint_become_pdfs(client):
     deck.close()
 
 
+def test_legacy_ole_doc_xls_ppt_and_html_snippets(client, tmp_path: Path):
+    import subprocess
+    from app.services.convert.formats import looks_like_html, prepare_html
+    from app.services.convert.libreoffice import libreoffice_binary
+
+    # HTML snippet tags (<article>, <main>) and UTF-16 BOM HTML pass format validation
+    snippet = tmp_path / "snippet.html"
+    snippet.write_bytes(b"<article><h2>Snippet Heading</h2><p>Body</p></article>")
+    assert looks_like_html(snippet) is True
+    prepared = prepare_html(snippet, "snippet.html")
+    assert prepared.is_file()
+
+    utf16_html = tmp_path / "utf16.html"
+    utf16_html.write_bytes("<!DOCTYPE html><main>Hello UTF-16</main>".encode("utf-16"))
+    assert looks_like_html(utf16_html) is True
+
+    # Real legacy .doc, .xls, and .ppt OLE2 binary files generated via LibreOffice
+    lo = libreoffice_binary()
+    assert lo is not None
+    prof_uri = (tmp_path / "lo-prof").as_uri()
+    (tmp_path / "src.docx").write_bytes(_docx_bytes())
+    (tmp_path / "src.xlsx").write_bytes(_xlsx_bytes())
+    (tmp_path / "src.pptx").write_bytes(_pptx_bytes())
+
+    for src_name, ext, endpoint, expected_text in [
+        ("src.docx", "doc", "/api/v1/tools/word-to-pdf", "Hello Convarter"),
+        ("src.xlsx", "xls", "/api/v1/tools/excel-to-pdf", "Apples"),
+        ("src.pptx", "ppt", "/api/v1/tools/powerpoint-to-pdf", "Quarterly review"),
+    ]:
+        subprocess.run(
+            [
+                lo,
+                "--headless",
+                "--norestore",
+                "--nolockcheck",
+                f"-env:UserInstallation={prof_uri}",
+                "--convert-to",
+                ext,
+                "--outdir",
+                str(tmp_path),
+                str(tmp_path / src_name),
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        ole_bytes = (tmp_path / f"src.{ext}").read_bytes()
+        res = client.post(endpoint, files=_files((f"legacy.{ext}", ole_bytes, "application/octet-stream")))
+        assert res.status_code == 200, f"{ext} failed: {res.text}"
+        out_pdf = pymupdf.open(stream=_download(client, res.json()), filetype="pdf")
+        full_text = "\n".join(p.get_text() for p in out_pdf)
+        out_pdf.close()
+        assert expected_text in full_text
+
+
 def test_office_uploads_reject_the_wrong_bytes(client):
     png = image_bytes((16, 16), (9, 9, 9), "png")
     disguised = client.post(

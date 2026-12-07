@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 
 import pymupdf
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from app.errors import AppError, InvalidOptionError, ProcessingFailedError
 from app.services.jobs import ProcessResult, SavedFile
@@ -108,7 +108,8 @@ def _render_image_stamp(
     rotation: int,
 ) -> tuple[bytes, int, int]:
     with Image.open(image_path) as raw:
-        img = raw.convert("RGBA")
+        transposed = ImageOps.exif_transpose(raw) or raw
+        img = transposed.convert("RGBA")
         if opacity < 1.0:
             r, g, b, a = img.split()
             a = a.point(lambda val: int(round(val * opacity)))
@@ -169,6 +170,7 @@ def add_watermark(
                 if idx not in selected:
                     continue
                 page = doc[idx]
+                page.wrap_contents()
                 rect = page.rect
                 if mode == "text":
                     box_w = min(base_w, rect.width * 0.9)

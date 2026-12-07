@@ -1,19 +1,95 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Link } from "@/components/ui/Link";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { useLimits } from "@/components/limits/LimitsProvider";
 import { ToolIcon } from "@/components/tools/ToolIcon";
 import { ToolWorkspace } from "@/components/upload/ToolWorkspace";
+import type { Limits } from "@/lib/api";
 import { getToolCopy } from "@/lib/tool-content";
 import { availableTools, getTool, tools, type ToolDefinition } from "@/lib/tools";
 import { container, focusRing } from "@/lib/utils";
+
+export function formatToolLimits(tool: ToolDefinition, limits: Limits): string {
+  const maxFiles = Math.min(tool.maxFiles, limits.max_files);
+  if (tool.slug === "merge-pdf") {
+    return `Combine 2 to ${maxFiles} PDF files per task — up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages per input file, and up to ${limits.max_total_size_mb} MB in total.`;
+  }
+  if (tool.slug === "compress-pdf") {
+    return `Compress 1 to ${maxFiles} PDF files per task — up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages per file, and up to ${limits.max_total_size_mb} MB in total.`;
+  }
+  if (tool.slug === "rotate-pdf") {
+    return `Rotate 1 to ${maxFiles} PDF files per task — up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages per file, and up to ${limits.max_total_size_mb} MB in total.`;
+  }
+  if (tool.slug === "jpg-to-pdf") {
+    const jpgCap = Math.min(tool.maxFiles, limits.max_files, limits.max_pages);
+    return `Combine 1 to ${jpgCap} JPG or JPEG images per task — up to ${limits.max_file_size_mb} MB per image and up to ${limits.max_total_size_mb} MB in total.`;
+  }
+  if (tool.slug === "split-pdf") {
+    return `1 PDF per task — up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages (up to ${limits.max_pages} extracted pages in total).`;
+  }
+  if (tool.slug === "word-to-pdf" || tool.slug === "excel-to-pdf" || tool.slug === "powerpoint-to-pdf") {
+    return `1 ${tool.acceptLabel} file per task — up to ${limits.max_file_size_mb} MB.`;
+  }
+  if (tool.slug === "html-to-pdf") {
+    const remoteMb = limits.max_html_url_response_mb ?? 10;
+    return `1 HTML file up to ${limits.max_file_size_mb} MB, or a public web page (up to ${remoteMb} MB per response).`;
+  }
+  if (tool.slug === "edit-pdf") {
+    const maxOverlay = Math.max(0, limits.max_files - 1);
+    return `1 PDF (up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages) plus up to ${maxOverlay} PNG/JPG images (${limits.max_file_size_mb} MB each, ${limits.max_total_size_mb} MB total).`;
+  }
+  if (tool.slug === "watermark-pdf") {
+    return `1 PDF (up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages) plus optional PNG/JPG watermark image (up to ${limits.max_file_size_mb} MB, ${limits.max_total_size_mb} MB total).`;
+  }
+  if (tool.slug === "sign-pdf") {
+    return `1 PDF (up to ${limits.max_file_size_mb} MB and ${limits.max_pages} pages) plus 1 PNG/JPG signature image (up to ${limits.max_file_size_mb} MB, ${limits.max_total_size_mb} MB total).`;
+  }
+  if (tool.slug === "repair-pdf") {
+    return `1 damaged PDF per task — up to ${limits.max_file_size_mb} MB (recovered output up to ${limits.max_pages} pages).`;
+  }
+  if (tool.slug === "unlock-pdf") {
+    return `1 password-protected PDF per task — up to ${limits.max_file_size_mb} MB and up to ${limits.max_pages} pages.`;
+  }
+  return `1 PDF per task — up to ${limits.max_file_size_mb} MB and up to ${limits.max_pages} pages.`;
+}
+
+const inlineLink = `font-semibold text-primary underline-offset-2 hover:underline ${focusRing} rounded-sm`;
+
+function renderInlineLinks(text: string): ReactNode {
+  const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const label = match[1];
+    const url = match[2];
+    parts.push(
+      <Link key={`${match.index}-${url}`} to={url} className={inlineLink}>
+        {label}
+      </Link>,
+    );
+    lastIndex = regex.lastIndex;
+  }
+
+  if (parts.length === 0) return text;
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
 
 export function ToolPage({ slug }: { slug: string }) {
   const tool = getTool(slug);
   const limits = useLimits();
 
   if (!tool) return null;
+  const copy = getToolCopy(tool.slug);
 
   return (
     <div className={`${container} py-10 sm:py-14`}>
@@ -32,11 +108,11 @@ export function ToolPage({ slug }: { slug: string }) {
             <ToolIcon name={tool.icon} />
           </span>
           <div>
-            <h1 className="break-words text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{getToolCopy(tool.slug)?.heading ?? tool.name}</h1>
+            <h1 className="break-words text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{copy?.heading ?? tool.name}</h1>
             <p className="mt-2 text-base leading-7 text-muted">{tool.summary}</p>
             {tool.status === "available" && (
               <p className="mt-2 text-sm text-muted">
-                Up to {limits.max_file_size_mb} MB per file and {limits.max_pages} pages. Password-protected PDFs aren't supported yet.
+                {formatToolLimits(tool, limits)}
               </p>
             )}
           </div>
@@ -61,28 +137,76 @@ function ToolGuide({ slug }: { slug: string }) {
   return (
     <div className="mt-10 space-y-8 border-t border-line pt-8">
       <section>
-        <h2 className="text-xl font-semibold text-ink">How this tool works</h2>
-        <p className="mt-3 text-sm leading-6 text-muted">{copy.intro}</p>
+        <h2 className="text-xl font-semibold text-ink">{copy.howItWorksHeading ?? "How this tool works"}</h2>
+        <p className="mt-3 text-sm leading-6 text-muted">{renderInlineLinks(copy.intro)}</p>
+        {copy.extraIntro?.map((paragraph) => (
+          <p key={paragraph} className="mt-3 text-sm leading-6 text-muted">
+            {renderInlineLinks(paragraph)}
+          </p>
+        ))}
       </section>
       <section>
-        <h2 className="text-xl font-semibold text-ink">How to use it</h2>
+        <h2 className="text-xl font-semibold text-ink">{copy.stepsHeading ?? "How to use it"}</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-muted">
           {copy.steps.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>{renderInlineLinks(step)}</li>
           ))}
         </ol>
+        {copy.guideLink && (
+          <div className="mt-4">
+            <Link
+              to={copy.guideLink.to}
+              className={`inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-semibold text-primary hover:border-primary/40 ${focusRing}`}
+            >
+              {copy.guideLink.label}
+              <span aria-hidden="true">&rarr;</span>
+            </Link>
+          </div>
+        )}
+      </section>
+      {copy.useCases && copy.useCases.length > 0 && (
+        <section>
+          <h2 className="text-xl font-semibold text-ink">{copy.useCasesHeading ?? "When to use this tool"}</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+            {copy.useCases.map((item) => (
+              <li key={item}>{renderInlineLinks(item)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {copy.tips && copy.tips.length > 0 && (
+        <section>
+          <h2 className="text-xl font-semibold text-ink">{copy.tipsHeading ?? "Practical tips"}</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+            {copy.tips.map((tip) => (
+              <li key={tip}>{renderInlineLinks(tip)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h2 className="text-xl font-semibold text-ink">{copy.limitsHeading ?? "What to expect"}</h2>
+        <p className="mt-3 text-sm leading-6 text-muted">{renderInlineLinks(copy.limits)}</p>
+        {copy.detailsParagraphs?.map((paragraph) => (
+          <p key={paragraph} className="mt-3 text-sm leading-6 text-muted">
+            {renderInlineLinks(paragraph)}
+          </p>
+        ))}
+        {copy.detailsBullets && copy.detailsBullets.length > 0 && (
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+            {copy.detailsBullets.map((bullet) => (
+              <li key={bullet}>{renderInlineLinks(bullet)}</li>
+            ))}
+          </ul>
+        )}
       </section>
       <section>
-        <h2 className="text-xl font-semibold text-ink">What to expect</h2>
-        <p className="mt-3 text-sm leading-6 text-muted">{copy.limits}</p>
-      </section>
-      <section>
-        <h2 className="text-xl font-semibold text-ink">Questions</h2>
+        <h2 className="text-xl font-semibold text-ink">{copy.faqsHeading ?? "Questions"}</h2>
         <div className="mt-4 space-y-5">
           {copy.faqs.map((faq) => (
             <div key={faq.question}>
               <h3 className="text-sm font-semibold text-ink">{faq.question}</h3>
-              <p className="mt-1 text-sm leading-6 text-muted">{faq.answer}</p>
+              <p className="mt-1 text-sm leading-6 text-muted">{renderInlineLinks(faq.answer)}</p>
             </div>
           ))}
         </div>

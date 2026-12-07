@@ -387,7 +387,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     slug: "watermark-pdf",
-    name: "Watermark",
+    name: "Watermark PDF",
     description: "Stamp text or an image across a PDF.",
     summary: "Add a custom text or image watermark with configurable opacity, rotation, size, color, and page selection.",
     category: "edit",

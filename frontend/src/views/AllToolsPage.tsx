@@ -36,7 +36,7 @@ export function AllToolsPage() {
         <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
           <h2 className="text-xl font-semibold text-ink">How the 22 PDF tools are organized</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Every tool runs on our server with content-based file checks and automatic temporary file cleanup. Standard limits are 25 MB per file, 100 MB per task, and 150 pages per PDF.
+            Every tool runs on our server with content-based file checks and automatic temporary file cleanup. Standard limits are 25 MB per file, up to 20 files and 100 MB on multi-file tasks, and 150 pages per PDF where applicable.
           </p>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             {categoryNotes.map((cat) => (

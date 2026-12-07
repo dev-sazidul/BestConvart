@@ -2,26 +2,19 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { GA_MEASUREMENT_ID } from "@/lib/ga";
-
-let lastTrackedUrl = "";
+import { trackPageView } from "@/lib/ga";
 
 export function GoogleAnalytics() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const query = searchParams.toString();
 
   useEffect(() => {
-    const query = searchParams.toString();
-    const pagePath = query ? `${pathname}?${query}` : pathname;
-    if (lastTrackedUrl === pagePath) return;
-    lastTrackedUrl = pagePath;
-    window.gtag?.("event", "page_view", {
-      send_to: GA_MEASUREMENT_ID,
-      page_path: pagePath,
-      page_location: window.location.href,
-      page_title: document.title,
+    const frame = window.requestAnimationFrame(() => {
+      trackPageView();
     });
-  }, [pathname, searchParams]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, query]);
 
   return null;
 }

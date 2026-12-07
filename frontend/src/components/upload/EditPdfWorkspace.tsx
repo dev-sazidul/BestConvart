@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/Button";
 import { Dropzone } from "@/components/upload/Dropzone";
 import { ResultPanel } from "@/components/upload/ResultPanel";
 import { ApiError, postForm, type JobResult } from "@/lib/api";
-import { validateIncomingFiles } from "@/lib/files";
+import { isOverlayImageFile, matchesContent, unsupportedFileMessage, validateIncomingFiles, validateOverlayImage } from "@/lib/files";
+import {
+  resolveOutputKind,
+  trackConversionFailure,
+  trackConversionStart,
+  trackConversionSuccess,
+  trackFileUpload,
+} from "@/lib/ga";
 import type { ToolDefinition } from "@/lib/tools";
 import { cn, focusRing } from "@/lib/utils";
 
@@ -35,12 +42,12 @@ type EditItem =
   | { id: string; type: "rect"; page: number; x: number; y: number; width: number; height: number; color: string; opacity: number; filled: boolean }
   | { id: string; type: "image"; page: number; x: number; y: number; width: number; height: number; image_index: number; previewUrl: string };
 
-async function fetchEditPreview(file: File, page: number): Promise<PagePreview> {
+async function fetchEditPreview(file: File, page: number, signal?: AbortSignal): Promise<PagePreview> {
   const form = new FormData();
   form.append("files", file, file.name);
   form.set("page", String(page));
   form.set("include_text", "true");
-  const res = await fetch("/api/v1/tools/preview", { method: "POST", body: form });
+  const res = await fetch("/api/v1/tools/preview", { method: "POST", body: form, signal });
   const body = (await res.json().catch(() => null)) as PagePreview & { error?: { message?: string } };
   if (!res.ok || !body?.image) {
     throw new Error(body?.error?.message || "We couldn't preview that PDF.");
@@ -62,24 +69,43 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   const [showTextBlocks, setShowTextBlocks] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<JobResult | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const objectUrlsRef = useRef<string[]>([]);
   const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
 
+  const revokePreviewUrls = useCallback(() => {
+    for (const url of objectUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    objectUrlsRef.current = [];
+  }, []);
+
+  useEffect(() => () => revokePreviewUrls(), [revokePreviewUrls]);
+
   const loadPage = useCallback(async (file: File, page: number) => {
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
     setLoadingPreview(true);
     setError(null);
     try {
-      const data = await fetchEditPreview(file, page);
+      const data = await fetchEditPreview(file, page, controller.signal);
       setPageCount(data.page_count);
       setPreviews((prev) => ({ ...prev, [page]: data }));
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Could not load page preview.");
     } finally {
-      setLoadingPreview(false);
+      if (previewAbortRef.current === controller) {
+        setLoadingPreview(false);
+      }
     }
   }, []);
 
@@ -90,6 +116,18 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
       return;
     }
     const file = accepted[0];
+    if (!(await matchesContent(file, tool.slug))) {
+      setError(unsupportedFileMessage(file.name, tool));
+      return;
+    }
+    revokePreviewUrls();
+    trackFileUpload({
+      uploadId: crypto.randomUUID(),
+      tool,
+      fileCount: 1,
+      totalSizeBytes: file.size,
+      uploadRole: "primary",
+    });
     setPdfFile(file);
     setPreviews({});
     setCurrentPage(1);
@@ -110,6 +148,10 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   }
 
   function addTextBox() {
+    if (items.length >= 200) {
+      setError("Too many edit elements (maximum 200 per task).");
+      return;
+    }
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -130,6 +172,10 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   }
 
   function addHighlightBox() {
+    if (items.length >= 200) {
+      setError("Too many edit elements (maximum 200 per task).");
+      return;
+    }
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -149,11 +195,60 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     setSelectedId(id);
   }
 
-  function onAddImage(file: File | null) {
-    if (!file) return;
+  async function onAddImage(file: File | null) {
+    if (!file || !pdfFile) return;
+    if (items.length >= 200) {
+      setError("Too many edit elements (maximum 200 per task).");
+      return;
+    }
+    const activeIndices = new Set(items.flatMap((it) => (it.type === "image" ? [it.image_index] : [])));
+    const activeFiles = [...activeIndices].map((idx) => uploadedImages[idx]).filter((f): f is File => Boolean(f));
+    const maxOverlay = Math.max(0, limits.max_files - 1);
+    if (activeFiles.length >= maxOverlay) {
+      setError(`You can upload up to ${limits.max_files} files in total (1 PDF and up to ${maxOverlay} images).`);
+      return;
+    }
+    const existingBytes = pdfFile.size + activeFiles.reduce((sum, f) => sum + f.size, 0);
+    const overlayErr = validateOverlayImage(file, limits, existingBytes);
+    if (overlayErr) {
+      setError(overlayErr);
+      return;
+    }
+    if (!(await isOverlayImageFile(file))) {
+      setError(`“${file.name}” needs to be a PNG or JPG image.`);
+      return;
+    }
+    const maxPixels = limits.max_image_pixels ?? 40_000_000;
+    const previewUrl = URL.createObjectURL(file);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          if (img.naturalWidth * img.naturalHeight > maxPixels) {
+            reject(new Error(`“${file.name}” is too large to process.`));
+            return;
+          }
+          resolve();
+        };
+        img.onerror = () => reject(new Error(`“${file.name}” is damaged or isn't a supported image.`));
+        img.src = previewUrl;
+      });
+    } catch (err) {
+      URL.revokeObjectURL(previewUrl);
+      setError(err instanceof Error ? err.message : "Unsupported image.");
+      return;
+    }
+    setError(null);
+    trackFileUpload({
+      uploadId: crypto.randomUUID(),
+      tool,
+      fileCount: 1,
+      totalSizeBytes: file.size,
+      uploadRole: "overlay",
+    });
+    objectUrlsRef.current.push(previewUrl);
     const idx = uploadedImages.length;
     setUploadedImages((prev) => [...prev, file]);
-    const previewUrl = URL.createObjectURL(file);
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -173,6 +268,10 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   }
 
   function replaceBlock(block: TextBlock) {
+    if (items.length >= 200) {
+      setError("Too many edit elements (maximum 200 per task).");
+      return;
+    }
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -225,16 +324,50 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   }, []);
 
   async function onSubmit() {
-    if (!pdfFile) return;
+    if (submitting || !pdfFile) return;
     if (items.length === 0) {
       setError("Add at least one edit before saving.");
       return;
     }
+    if (items.length > 200) {
+      setError("Too many edit elements (maximum 200 per task).");
+      return;
+    }
+    const indexMap = new Map<number, number>();
+    const activeImages: File[] = [];
+    for (const item of items) {
+      if (item.type === "image" && !indexMap.has(item.image_index)) {
+        const imgFile = uploadedImages[item.image_index];
+        if (!imgFile) {
+          setError("Referenced image upload is missing.");
+          return;
+        }
+        indexMap.set(item.image_index, activeImages.length);
+        activeImages.push(imgFile);
+      }
+    }
+    const maxOverlay = Math.max(0, limits.max_files - 1);
+    if (activeImages.length > maxOverlay) {
+      setError(`You can upload up to ${limits.max_files} files in total (1 PDF and up to ${maxOverlay} images).`);
+      return;
+    }
+    let runningBytes = pdfFile.size;
+    for (const img of activeImages) {
+      const overlayErr = validateOverlayImage(img, limits, runningBytes);
+      if (overlayErr) {
+        setError(overlayErr);
+        return;
+      }
+      runningBytes += img.size;
+    }
     setSubmitting(true);
+    setProgress(0);
     setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     const form = new FormData();
     form.append("files", pdfFile, pdfFile.name);
-    for (const img of uploadedImages) {
+    for (const img of activeImages) {
       form.append("images", img, img.name);
     }
     form.set(
@@ -249,25 +382,65 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
               y: item.y,
               width: item.width,
               height: item.height,
-              image_index: item.image_index,
+              image_index: indexMap.get(item.image_index) ?? 0,
             };
           }
           const { id: _id, ...rest } = item;
+          if (rest.type === "text" || rest.type === "replace_text") {
+            return { ...rest, font_size: Math.max(6, Math.min(72, Number(rest.font_size) || 12)) };
+          }
           return rest;
         }),
       ),
     );
+    const attemptId = crypto.randomUUID();
+    const inputFileCount = 1 + activeImages.length;
+    trackConversionStart({
+      attemptId,
+      tool,
+      fileCount: inputFileCount,
+      totalSizeBytes: runningBytes,
+      inputMode: "file",
+    });
     try {
-      const job = await postForm(tool.endpoint!, form);
+      const job = await postForm(
+        tool.endpoint!,
+        form,
+        (ratio) => setProgress(ratio >= 1 ? 1 : ratio),
+        controller.signal,
+      );
+      trackConversionSuccess({
+        attemptId,
+        jobId: job.job_id,
+        tool,
+        fileCount: inputFileCount,
+        outputSizeBytes: job.size_bytes,
+        outputKind: resolveOutputKind(job.meta.output_kind),
+      });
       setResult(job);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "aborted") {
+        return;
+      }
+      trackConversionFailure({
+        attemptId,
+        tool,
+        fileCount: inputFileCount,
+        errorCode: err instanceof ApiError ? err.code : "processing_failed",
+        httpStatus: err instanceof ApiError ? err.status : 0,
+      });
       setError(err instanceof ApiError ? err.message : "We couldn't save edits to that PDF.");
     } finally {
       setSubmitting(false);
+      setProgress(null);
+      abortRef.current = null;
     }
   }
 
   function resetAll() {
+    abortRef.current?.abort();
+    previewAbortRef.current?.abort();
+    revokePreviewUrls();
     setPdfFile(null);
     setPreviews({});
     setItems([]);
@@ -275,6 +448,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     setSelectedId(null);
     setResult(null);
     setError(null);
+    setProgress(null);
   }
 
   if (result) {
@@ -315,7 +489,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                   className="sr-only"
                   accept="image/png,image/jpeg,.png,.jpg,.jpeg"
                   onChange={(e) => {
-                    onAddImage(e.target.files?.[0] ?? null);
+                    void onAddImage(e.target.files?.[0] ?? null);
                     e.target.value = "";
                   }}
                 />
@@ -428,6 +602,25 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                     className="accent-primary"
                   />
                 </label>
+                <label className="flex items-center gap-1.5">
+                  Height
+                  <input
+                    type="range"
+                    min={0.03}
+                    max={0.9}
+                    step={0.02}
+                    value={selectedItem.height}
+                    onChange={(e) => {
+                      const nextH = Number(e.target.value);
+                      setItems((prev) =>
+                        prev.map((it) =>
+                          it.id === selectedItem.id ? { ...it, height: nextH, y: Math.min(it.y, 1 - nextH) } : it,
+                        ),
+                      );
+                    }}
+                    className="accent-primary"
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={() => {
@@ -515,6 +708,27 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
             <div role="alert" className="flex gap-3 rounded-2xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>{error}</p>
+            </div>
+          )}
+
+          {submitting && (
+            <div className="rounded-2xl border border-line bg-white px-4 py-3" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <p className="font-medium text-ink">
+                  {progress !== null && progress < 1
+                    ? `Uploading ${Math.round(progress * 100)}%`
+                    : tool.processingLabel}
+                </p>
+                {progress !== null && progress < 1 && (
+                  <button
+                    type="button"
+                    className={cn("text-sm font-semibold text-primary", focusRing)}
+                    onClick={() => abortRef.current?.abort()}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

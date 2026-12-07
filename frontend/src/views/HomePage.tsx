@@ -109,7 +109,7 @@ export function HomePage() {
               ))}
             </div>
             <p className="mt-4 text-sm text-muted">
-              Explore all 22 utilities on <Link to="/tools" className={link}>All PDF tools</Link>, jump to format conversion on <Link to="/convert-pdf" className={link}>Convert PDF</Link>, or read every guide on the <Link to="/blog" className={link}>PDF Blog</Link>.
+              Explore all 22 utilities on <Link to="/tools" className={link}>All PDF tools</Link>, jump to format conversion on <Link to="/convert-pdf" className={link}>Convert PDF</Link>, read every guide on the <Link to="/blog" className={link}>PDF Blog</Link>, or learn more <Link to="/about" className={link}>About BestConvert</Link>.
             </p>
           </div>
         </div>

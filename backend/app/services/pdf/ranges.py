@@ -25,6 +25,7 @@ def parse_range_groups(spec: str, page_count: int) -> list[list[int]]:
         raise InvalidRangeError("There's an empty entry in the page list. Use a format like 1-3,5.")
 
     groups: list[list[int]] = []
+    seen_pairs: set[tuple[int, int]] = set()
     for part in parts:
         if not _TOKEN.match(part):
             raise InvalidRangeError(f"“{part}” isn't a valid page or range. Use numbers like 1-3,5.")
@@ -39,7 +40,10 @@ def parse_range_groups(spec: str, page_count: int) -> list[list[int]]:
                 raise InvalidRangeError(
                     f"This PDF only has {page_count} {page_word(page_count)}. {part} is outside that."
                 )
-            groups.append(list(range(start - 1, end)))
+            pair = (start, end)
+            if pair not in seen_pairs:
+                seen_pairs.add(pair)
+                groups.append(list(range(start - 1, end)))
         else:
             number = int(part)
             if number < 1:
@@ -48,7 +52,10 @@ def parse_range_groups(spec: str, page_count: int) -> list[list[int]]:
                 raise InvalidRangeError(
                     f"This PDF only has {page_count} {page_word(page_count)}. Page {number} is outside that."
                 )
-            groups.append([number - 1])
+            pair = (number, number)
+            if pair not in seen_pairs:
+                seen_pairs.add(pair)
+                groups.append([number - 1])
     return groups
 
 

@@ -11,7 +11,15 @@ from typing import Any, Callable
 from fastapi import APIRouter, File, Form, Request, UploadFile
 
 from app.config import Settings
-from app.errors import AppError, BusyError, EmptyUploadError, InvalidOptionError, ProcessingFailedError
+from app.errors import (
+    AppError,
+    BusyError,
+    EmptyUploadError,
+    InvalidOptionError,
+    ProcessingFailedError,
+    TooManyFilesError,
+    TooManyPagesError,
+)
 from app.schemas import JobResponse
 from app.services.convert.html_policy import normalize_public_url
 from app.services.convert.html_to_pdf import html_file_to_pdf, html_url_to_pdf
@@ -77,6 +85,14 @@ def as_uploads(files: list[UploadFile] | UploadFile | None) -> list[UploadFile]:
     return [files]
 
 
+async def _close_uploads(uploads: list[UploadFile]) -> None:
+    for item in uploads:
+        try:
+            await item.close()
+        except Exception:
+            pass
+
+
 async def _accept(
     request: Request,
     uploads: list[UploadFile],
@@ -98,7 +114,8 @@ async def _accept(
             min_files=min_files,
             min_message=min_message,
         )
-    except Exception:
+    except BaseException:
+        await _close_uploads(uploads)
         store.discard(job)
         raise
     return job, saved
@@ -135,6 +152,7 @@ async def _run(
         return await asyncio.shield(future)
     except asyncio.CancelledError:
         # The client left. Remove the job folder once the process has stopped writing to it.
+        job.deferred_discard = True
         future.add_done_callback(lambda _done: store.discard(job))
         raise
 
@@ -163,7 +181,15 @@ async def _finish(
     except AppError:
         store.discard(job)
         raise
-    except Exception:
+    except asyncio.CancelledError:
+        if not job.deferred_discard:
+            store.discard(job)
+        raise
+    except BaseException as exc:
+        if not isinstance(exc, Exception):
+            if not job.deferred_discard:
+                store.discard(job)
+            raise
         logger.exception("tool failed tool=%s", job.tool)
         store.discard(job)
         raise ProcessingFailedError()
@@ -225,8 +251,7 @@ async def split_tool(
             maximum=settings.max_pages,
         )
     uploads = as_uploads(files)
-    if len(uploads) > 1:
-        raise EmptyUploadError("Split one PDF at a time.")
+    _one(uploads, "Split one PDF at a time.")
     job, saved = await _accept(
         request,
         uploads,
@@ -322,8 +347,7 @@ async def pdf_to_jpg_tool(
     if selected_dpi not in settings.dpi_values:
         raise InvalidOptionError("Choose a resolution of 96, 150, or 200 DPI.")
     uploads = as_uploads(files)
-    if len(uploads) > 1:
-        raise EmptyUploadError("Convert one PDF at a time.")
+    _one(uploads, "Convert one PDF at a time.")
     job, saved = await _accept(
         request,
         uploads,
@@ -363,6 +387,7 @@ async def jpg_to_pdf_tool(
         {"none", "small", "medium"},
         "Choose a margin of none, small, or medium.",
     )
+    settings: Settings = request.app.state.settings
     job, saved = await _accept(
         request,
         as_uploads(files),
@@ -371,6 +396,11 @@ async def jpg_to_pdf_tool(
         min_files=1,
         min_message="Add at least one JPG or JPEG image.",
     )
+    if len(saved) > settings.max_pages:
+        request.app.state.store.discard(job)
+        raise TooManyPagesError(
+            f"JPG to PDF creates one page per image, up to {settings.max_pages} pages."
+        )
     return await _finish(
         request,
         job,
@@ -386,7 +416,7 @@ async def jpg_to_pdf_tool(
 
 def _one(uploads: list[UploadFile], message: str) -> None:
     if len(uploads) > 1:
-        raise EmptyUploadError(message)
+        raise TooManyFilesError(message)
 
 
 @router.post("/tools/pdf-to-word", response_model=JobResponse)
@@ -723,7 +753,7 @@ async def page_numbers_tool(
 async def watermark_tool(
     request: Request,
     files: list[UploadFile] | None = File(default=None),
-    watermark_image: UploadFile | None = File(default=None),
+    watermark_image: list[UploadFile] | UploadFile | None = File(default=None),
     mode: str = Form("text"),
     text: str = Form(""),
     font_size: str = Form("48"),
@@ -736,8 +766,15 @@ async def watermark_tool(
 ) -> JobResponse:
     settings: Settings = request.app.state.settings
     uploads = as_uploads(files)
+    wm_uploads = as_uploads(watermark_image)
     _one(uploads, "Watermark one PDF at a time.")
     selected_mode = parse_choice(mode, {"text", "image"}, "Choose a text or image watermark.")
+    if selected_mode == "text" and wm_uploads:
+        raise InvalidOptionError("Remove the watermark image, or switch to an image watermark.")
+    if selected_mode == "image":
+        if not wm_uploads:
+            raise InvalidOptionError("Upload a PNG or JPG watermark image.")
+        _one(wm_uploads, "Upload one watermark image at a time.")
     size_val = parse_int(font_size, label="Font size", minimum=12, maximum=120)
     rot_val = parse_int(rotation, label="Rotation", minimum=-90, maximum=90)
     try:
@@ -761,21 +798,22 @@ async def watermark_tool(
     extra_img: SavedFile | None = None
     all_files = list(saved)
     if selected_mode == "image":
-        if watermark_image is None:
-            request.app.state.store.discard(job)
-            raise InvalidOptionError("Upload a PNG or JPG watermark image.")
         try:
             img_saved = await collect_files(
-                [watermark_image],
+                wm_uploads,
                 settings,
                 job.directory / "wm",
                 kind="overlay_image",
                 min_files=1,
                 min_message="Upload a PNG or JPG watermark image.",
+                initial_total=sum(item.size for item in saved),
+                max_files=1,
+                too_many_message="Upload one watermark image at a time.",
             )
             extra_img = img_saved[0]
             all_files.extend(img_saved)
-        except Exception:
+        except BaseException:
+            await _close_uploads(wm_uploads)
             request.app.state.store.discard(job)
             raise
 
@@ -837,14 +875,16 @@ async def ocr_tool(
 async def sign_tool(
     request: Request,
     files: list[UploadFile] | None = File(default=None),
-    signature_image: UploadFile | None = File(default=None),
+    signature_image: list[UploadFile] | UploadFile | None = File(default=None),
     placements: str = Form("[]"),
 ) -> JobResponse:
     settings: Settings = request.app.state.settings
     uploads = as_uploads(files)
+    sig_uploads = as_uploads(signature_image)
     _one(uploads, "Sign one PDF at a time.")
-    if signature_image is None:
+    if not sig_uploads:
         raise InvalidOptionError("Draw or upload a signature image first.")
+    _one(sig_uploads, "Upload one signature image at a time.")
     job, saved = await _accept(
         request,
         uploads,
@@ -855,14 +895,18 @@ async def sign_tool(
     )
     try:
         sig_saved = await collect_files(
-            [signature_image],
+            sig_uploads,
             settings,
             job.directory / "sig",
             kind="overlay_image",
             min_files=1,
             min_message="Draw or upload a signature image first.",
+            initial_total=sum(item.size for item in saved),
+            max_files=1,
+            too_many_message="Upload one signature image at a time.",
         )
-    except Exception:
+    except BaseException:
+        await _close_uploads(sig_uploads)
         request.app.state.store.discard(job)
         raise
 
@@ -888,6 +932,12 @@ async def edit_tool(
     settings: Settings = request.app.state.settings
     uploads = as_uploads(files)
     _one(uploads, "Edit one PDF at a time.")
+    img_uploads = as_uploads(images)
+    max_overlay = max(0, settings.max_files - 1)
+    if len(img_uploads) > max_overlay:
+        raise TooManyFilesError(
+            f"You can upload up to {settings.max_files} files in total (1 PDF and up to {max_overlay} images)."
+        )
     job, saved = await _accept(
         request,
         uploads,
@@ -896,7 +946,6 @@ async def edit_tool(
         min_files=1,
         min_message="Add a PDF to edit.",
     )
-    img_uploads = as_uploads(images)
     img_saved: list[SavedFile] = []
     if img_uploads:
         try:
@@ -907,8 +956,12 @@ async def edit_tool(
                 kind="overlay_image",
                 min_files=1,
                 min_message="Upload PNG or JPG images.",
+                initial_total=sum(item.size for item in saved),
+                max_files=max_overlay,
+                too_many_message=f"You can upload up to {settings.max_files} files in total (1 PDF and up to {max_overlay} images).",
             )
-        except Exception:
+        except BaseException:
+            await _close_uploads(img_uploads)
             request.app.state.store.discard(job)
             raise
 

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check, Download } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { JobResult } from "@/lib/api";
+import { resolveOutputKind, trackFileDownload } from "@/lib/ga";
 import type { ToolDefinition } from "@/lib/tools";
 import { formatBytes, formatDuration } from "@/lib/utils";
 
@@ -49,6 +50,14 @@ export function ResultPanel({
         <a
           href={result.download_url}
           download={result.filename}
+          onClick={() => {
+            trackFileDownload({
+              jobId: result.job_id,
+              tool,
+              outputSizeBytes: result.size_bytes,
+              outputKind: resolveOutputKind(result.meta.output_kind),
+            });
+          }}
           className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <Download className="h-4 w-4" aria-hidden="true" />

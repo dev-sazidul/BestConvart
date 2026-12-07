@@ -14,15 +14,22 @@ from __future__ import annotations
 import logging
 import multiprocessing
 import os
+import shutil
 import signal
+import tempfile
 import threading
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from app.errors import AppError, ProcessingFailedError
-from app.services.jobs import ProcessResult
+from app.services.jobs import ProcessResult, _repair_permissions_and_retry
 
 logger = logging.getLogger(__name__)
+
+_WORKER_TMP_PREFIX = "bc-work-"
+_active_temps_lock = threading.Lock()
+_active_temps: set[Path] = set()
 
 # Time for a child to report an external converter's own timeout before it is killed.
 GRACE_SECONDS = 5
@@ -67,6 +74,55 @@ def _get_context() -> multiprocessing.context.BaseContext:
         return _context
 
 
+def _remove_worker_temp(temp_dir: Path) -> bool:
+    try:
+        if not temp_dir.exists() and not temp_dir.is_symlink():
+            return True
+        if temp_dir.is_symlink():
+            temp_dir.unlink(missing_ok=True)
+            return True
+        shutil.rmtree(temp_dir, onerror=_repair_permissions_and_retry)
+        return not temp_dir.exists()
+    except OSError as exc:
+        logger.warning("worker temp cleanup failed errno=%s", exc.errno)
+        return False
+
+
+def cleanup_stale_worker_temps(max_age_seconds: int = 300) -> int:
+    """Sweep leftover ``bc-work-*`` folders in system temp from crashed/restarted runs."""
+    base = Path(tempfile.gettempdir())
+    if not base.is_dir():
+        return 0
+    uid = os.getuid() if hasattr(os, "getuid") else None
+    now = time.time()
+    removed = 0
+    try:
+        entries = list(base.iterdir())
+    except OSError as exc:
+        logger.warning("failed to scan system temp for stale worker dirs errno=%s", exc.errno)
+        return 0
+
+    with _active_temps_lock:
+        active = {p.resolve() for p in _active_temps}
+
+    for entry in entries:
+        if not entry.name.startswith(_WORKER_TMP_PREFIX):
+            continue
+        try:
+            if not entry.is_symlink() and entry.resolve() in active:
+                continue
+            st = entry.lstat()
+            if uid is not None and st.st_uid != uid:
+                continue
+            if max_age_seconds > 0 and (now - st.st_mtime) < max_age_seconds:
+                continue
+        except OSError:
+            continue
+        if _remove_worker_temp(entry):
+            removed += 1
+    return removed
+
+
 def run_tool(fn: Callable[..., ProcessResult], kwargs: dict[str, Any], *, timeout: float) -> ProcessResult:
     """Call ``fn(**kwargs)`` in a child process and return its result.
 
@@ -75,10 +131,30 @@ def run_tool(fn: Callable[..., ProcessResult], kwargs: dict[str, Any], *, timeou
     else is logged by the child and becomes a generic ``ProcessingFailedError``.
     """
     context = _get_context()
+    temp_dir = Path(tempfile.mkdtemp(prefix=_WORKER_TMP_PREFIX))
+    os.chmod(temp_dir, 0o700)
+    cache_dir = temp_dir / "cache"
+    config_dir = temp_dir / "config"
+    cache_dir.mkdir(mode=0o700, exist_ok=True)
+    config_dir.mkdir(mode=0o700, exist_ok=True)
+    with _active_temps_lock:
+        _active_temps.add(temp_dir)
+
+    child_env = dict(os.environ)
+    child_env.update(
+        {
+            "TMPDIR": str(temp_dir),
+            "TEMP": str(temp_dir),
+            "TMP": str(temp_dir),
+            "XDG_CACHE_HOME": str(cache_dir),
+            "XDG_CONFIG_HOME": str(config_dir),
+        }
+    )
+
     receiver, sender = context.Pipe(duplex=False)
     process = context.Process(
         target=_child,
-        args=(sender, fn, kwargs, dict(os.environ), timeout),
+        args=(sender, fn, kwargs, child_env, timeout),
         daemon=True,
     )
     try:
@@ -86,6 +162,9 @@ def run_tool(fn: Callable[..., ProcessResult], kwargs: dict[str, Any], *, timeou
     except BaseException:
         receiver.close()
         sender.close()
+        with _active_temps_lock:
+            _active_temps.discard(temp_dir)
+        _remove_worker_temp(temp_dir)
         raise
     sender.close()
     timed_out = False
@@ -103,6 +182,9 @@ def run_tool(fn: Callable[..., ProcessResult], kwargs: dict[str, Any], *, timeou
     finally:
         receiver.close()
         _stop(process, force=timed_out)
+        with _active_temps_lock:
+            _active_temps.discard(temp_dir)
+        _remove_worker_temp(temp_dir)
     if status == "ok":
         return payload
     if status == "app_error" and isinstance(payload, AppError):

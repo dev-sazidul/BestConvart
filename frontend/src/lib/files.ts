@@ -1,4 +1,4 @@
-import type { Limits } from "@/lib/api";
+import { defaultLimits, type Limits } from "@/lib/api";
 import type { ToolDefinition } from "@/lib/tools";
 
 export type ToolOptions = {
@@ -35,6 +35,7 @@ export type ToolOptions = {
   // Watermark PDF
   watermarkMode: "text" | "image";
   watermarkText: string;
+  watermarkFontSize: string;
   watermarkPosition: "center" | "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right" | "tile";
   watermarkOpacity: string;
   watermarkRotation: string;
@@ -76,6 +77,7 @@ export const defaultOptions: ToolOptions = {
   color: "#334155",
   watermarkMode: "text",
   watermarkText: "CONFIDENTIAL",
+  watermarkFontSize: "48",
   watermarkPosition: "center",
   watermarkOpacity: "0.25",
   watermarkRotation: "-45",
@@ -86,17 +88,35 @@ export const defaultOptions: ToolOptions = {
 };
 
 const PAGE_TOKEN = /^\d+(-\d+)?$/;
+const OVERLAY_ACCEPT = ["image/png", "image/jpeg", ".png", ".jpg", ".jpeg"];
+
+const PDF_SLUGS = new Set([
+  "merge-pdf",
+  "split-pdf",
+  "compress-pdf",
+  "rotate-pdf",
+  "pdf-to-jpg",
+  "pdf-to-word",
+  "pdf-to-excel",
+  "pdf-to-powerpoint",
+  "pdf-to-pdfa",
+  "edit-pdf",
+  "watermark-pdf",
+  "page-numbers",
+  "repair-pdf",
+  "ocr-pdf",
+  "protect-pdf",
+  "unlock-pdf",
+  "sign-pdf",
+]);
 
 const CONTENT_SLUGS = new Set([
+  ...PDF_SLUGS,
   "jpg-to-pdf",
-  "pdf-to-word",
   "word-to-pdf",
-  "pdf-to-excel",
   "excel-to-pdf",
-  "pdf-to-powerpoint",
   "powerpoint-to-pdf",
   "html-to-pdf",
-  "pdf-to-pdfa",
 ]);
 
 export function unsupportedFileMessage(name: string, tool: ToolDefinition): string {
@@ -122,6 +142,9 @@ export function unsupportedFileMessage(name: string, tool: ToolDefinition): stri
 }
 
 export function fileCap(tool: ToolDefinition, limits: Limits): number {
+  if (tool.slug === "jpg-to-pdf") {
+    return Math.min(tool.maxFiles, limits.max_files, limits.max_pages);
+  }
   return Math.min(tool.maxFiles, limits.max_files);
 }
 
@@ -141,9 +164,61 @@ function startsWith(head: Uint8Array, magic: number[]): boolean {
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0];
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46];
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function hasPdfHeader(head: Uint8Array, anywhereInHead = false): boolean {
+  if (anywhereInHead) {
+    for (let i = 0; i <= head.length - 4; i++) {
+      if (head[i] === 0x25 && head[i + 1] === 0x50 && head[i + 2] === 0x44 && head[i + 3] === 0x46) {
+        return true;
+      }
+    }
+    return false;
+  }
+  let idx = 0;
+  if (head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) {
+    idx = 3;
+  }
+  while (idx < head.length && (head[idx] === 0x00 || head[idx] === 0x09 || head[idx] === 0x0a || head[idx] === 0x0d || head[idx] === 0x20)) {
+    idx++;
+  }
+  return (
+    idx + 4 <= head.length &&
+    head[idx] === 0x25 &&
+    head[idx + 1] === 0x50 &&
+    head[idx + 2] === 0x44 &&
+    head[idx + 3] === 0x46
+  );
+}
 
 export function isJpegFile(file: File): Promise<boolean> {
   return readHead(file, 3).then((head) => head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff);
+}
+
+export function isOverlayImageFile(file: File): Promise<boolean> {
+  return readHead(file, 8).then(
+    (head) =>
+      (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) ||
+      (head.length >= 8 && startsWith(head, PNG_MAGIC)),
+  );
+}
+
+export function validateOverlayImage(file: File, limits: Limits, existingTotalBytes = 0): string | null {
+  if (!matchesAccept(file, OVERLAY_ACCEPT)) {
+    return `“${file.name}” needs to be a PNG or JPG image.`;
+  }
+  if (file.size <= 0) {
+    return `“${file.name}” is empty.`;
+  }
+  const maxBytes = limits.max_file_size_mb * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`;
+  }
+  const maxTotal = limits.max_total_size_mb * 1024 * 1024;
+  if (existingTotalBytes + file.size > maxTotal) {
+    return `Those files add up to more than ${limits.max_total_size_mb} MB.`;
+  }
+  return null;
 }
 
 export function needsContentCheck(slug: string): boolean {
@@ -152,11 +227,12 @@ export function needsContentCheck(slug: string): boolean {
 
 export async function matchesContent(file: File, slug: string): Promise<boolean> {
   if (slug === "jpg-to-pdf") return isJpegFile(file);
+  if (PDF_SLUGS.has(slug)) {
+    const head = await readHead(file, 1024);
+    return hasPdfHeader(head, slug === "repair-pdf");
+  }
   const head = await readHead(file, slug === "html-to-pdf" ? 512 : 8);
   const name = file.name.toLowerCase();
-  if (slug === "pdf-to-word" || slug === "pdf-to-excel" || slug === "pdf-to-powerpoint" || slug === "pdf-to-pdfa") {
-    return startsWith(head, PDF_MAGIC);
-  }
   if (slug === "word-to-pdf") {
     return name.endsWith(".docx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".doc") && startsWith(head, OLE_MAGIC);
   }
@@ -180,9 +256,13 @@ function looksLikeHtml(head: Uint8Array): boolean {
   ) {
     return false;
   }
-  if (head.includes(0)) return false;
-  const text = new TextDecoder("utf-8", { fatal: false }).decode(head).toLowerCase();
-  return text.includes("<");
+  const utf16 =
+    head.length >= 2 &&
+    ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff));
+  if (!utf16 && head.includes(0)) return false;
+  const encoding = utf16 ? (head[0] === 0xfe ? "utf-16be" : "utf-16le") : "utf-8";
+  const text = new TextDecoder(encoding, { fatal: false }).decode(head).toLowerCase();
+  return /<(?:!doctype\b|[a-z][a-z0-9:-]*[\s>/])/.test(text);
 }
 
 export function matchesAccept(file: File, accept: string[]): boolean {
@@ -239,7 +319,7 @@ function isBlockedAddress(host: string): boolean {
   return false;
 }
 
-export function validatePageList(value: string): string | null {
+export function validatePageList(value: string, maxPages?: number): string | null {
   const cleaned = value.trim();
   if (!cleaned) return "Enter at least one page, such as 1-3 or 1,4,7-9.";
   if (cleaned.length > 2000) return "That page list is too long.";
@@ -255,8 +335,36 @@ export function validatePageList(value: string): string | null {
       const [start, end] = part.split("-").map(Number);
       if (start < 1 || end < 1) return "Page numbers start at 1.";
       if (end < start) return `Range ${part} goes backwards. Put the smaller page first.`;
-    } else if (Number(part) < 1) {
-      return "Page numbers start at 1.";
+      if (maxPages && (start > maxPages || end > maxPages)) {
+        return `Page numbers cannot exceed the ${maxPages}-page limit.`;
+      }
+    } else {
+      const num = Number(part);
+      if (num < 1) return "Page numbers start at 1.";
+      if (maxPages && num > maxPages) {
+        return `Page numbers cannot exceed the ${maxPages}-page limit.`;
+      }
+    }
+  }
+  return null;
+}
+
+function validateSplitRanges(value: string, separate: boolean, maxPages: number): string | null {
+  const syntaxError = validatePageList(value, maxPages);
+  if (syntaxError) return syntaxError;
+  if (!separate) return null;
+
+  const seen = new Set<string>();
+  let total = 0;
+  for (const raw of value.trim().split(",")) {
+    const part = raw.trim();
+    const [start, end] = part.includes("-") ? part.split("-").map(Number) : [Number(part), Number(part)];
+    const key = `${start}-${end}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    total += end - start + 1;
+    if (total > maxPages) {
+      return `Those ranges add up to ${total} pages. The limit is ${maxPages} pages in total.`;
     }
   }
   return null;
@@ -321,16 +429,26 @@ export function validateReady(files: File[], tool: ToolDefinition, limits: Limit
   if (total > limits.max_total_size_mb * 1024 * 1024) {
     return `Those files add up to more than ${limits.max_total_size_mb} MB.`;
   }
+  if (tool.slug === "watermark-pdf" && options?.watermarkMode === "image" && options.watermarkImage) {
+    const overlayErr = validateOverlayImage(options.watermarkImage, limits, total);
+    if (overlayErr) return overlayErr;
+  }
   return null;
 }
 
-export function validateOptions(tool: ToolDefinition, options: ToolOptions): string | null {
+export function validateOptions(
+  tool: ToolDefinition,
+  options: ToolOptions,
+  limits: Limits = defaultLimits,
+): string | null {
   if (tool.slug === "split-pdf" && options.splitMode === "ranges") {
-    return validatePageList(options.ranges);
+    return validateSplitRanges(options.ranges, options.separate, limits.max_pages);
   }
   if (tool.slug === "split-pdf" && options.splitMode === "interval") {
     const interval = Number(options.interval);
-    if (!Number.isInteger(interval) || interval < 1) return "The interval must be at least 1.";
+    if (!Number.isInteger(interval) || interval < 1 || interval > limits.max_pages) {
+      return `Interval must be between 1 and ${limits.max_pages}.`;
+    }
   }
   if (
     (tool.slug === "rotate-pdf" ||
@@ -340,7 +458,7 @@ export function validateOptions(tool: ToolDefinition, options: ToolOptions): str
       tool.slug === "ocr-pdf") &&
     options.pageMode === "custom"
   ) {
-    return validatePageList(options.pages);
+    return validatePageList(options.pages, limits.max_pages);
   }
   if (tool.slug === "html-to-pdf" && options.htmlSource === "url") {
     return validateHtmlUrl(options.htmlUrl);
@@ -372,13 +490,33 @@ export function validateOptions(tool: ToolDefinition, options: ToolOptions): str
     }
   }
   if (tool.slug === "watermark-pdf") {
+    const opacity = Number(options.watermarkOpacity);
+    if (!Number.isFinite(opacity) || opacity < 0.05 || opacity > 1) {
+      return "Opacity must be between 5% and 100%.";
+    }
+    const rot = Number(options.watermarkRotation);
+    if (!Number.isInteger(rot) || rot < -90 || rot > 90) {
+      return "Rotation must be between -90 and 90 degrees.";
+    }
     if (options.watermarkMode === "text") {
       const txt = options.watermarkText.trim();
       if (!txt || txt.length > 120) {
         return "Enter watermark text between 1 and 120 characters.";
       }
-    } else if (!options.watermarkImage) {
-      return "Upload a PNG or JPG watermark image.";
+      const wmSize = Number(options.watermarkFontSize);
+      if (!Number.isInteger(wmSize) || wmSize < 12 || wmSize > 120) {
+        return "Font size must be between 12 and 120.";
+      }
+    } else {
+      if (!options.watermarkImage) {
+        return "Upload a PNG or JPG watermark image.";
+      }
+      const scale = Number(options.watermarkScale);
+      if (!Number.isFinite(scale) || scale < 0.1 || scale > 0.9) {
+        return "Image scale must be between 10% and 90%.";
+      }
+      const overlayErr = validateOverlayImage(options.watermarkImage, limits, 0);
+      if (overlayErr) return overlayErr;
     }
   }
   return null;
@@ -435,7 +573,7 @@ export function appendOptions(form: FormData, tool: ToolDefinition, options: Too
   if (tool.slug === "watermark-pdf") {
     form.set("mode", options.watermarkMode);
     form.set("text", options.watermarkText.trim());
-    form.set("font_size", options.fontSize.trim() || "48");
+    form.set("font_size", options.watermarkFontSize.trim() || "48");
     form.set("color", options.color);
     form.set("opacity", options.watermarkOpacity);
     form.set("rotation", options.watermarkRotation);

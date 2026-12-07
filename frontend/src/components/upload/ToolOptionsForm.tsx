@@ -418,12 +418,18 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
           <Choice label="Custom range" selected={options.pageMode === "custom"} onClick={() => onChange({ ...options, pageMode: "custom" })} />
         </ChoiceRow>
         {options.pageMode === "custom" && (
-          <input
-            value={options.pages}
-            onChange={(event) => onChange({ ...options, pages: event.target.value })}
-            placeholder="2-10"
-            className={fieldClass}
-          />
+          <div>
+            <label className="block text-sm font-medium text-ink" htmlFor="pn-custom-pages">
+              Pages to number
+            </label>
+            <input
+              id="pn-custom-pages"
+              value={options.pages}
+              onChange={(event) => onChange({ ...options, pages: event.target.value })}
+              placeholder="2-10"
+              className={cn(fieldClass, "mt-2")}
+            />
+          </div>
         )}
       </div>
     );
@@ -467,8 +473,8 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
                 type="number"
                 min={12}
                 max={120}
-                value={options.fontSize === "11" ? "48" : options.fontSize}
-                onChange={(event) => onChange({ ...options, fontSize: event.target.value })}
+                value={options.watermarkFontSize}
+                onChange={(event) => onChange({ ...options, watermarkFontSize: event.target.value })}
                 className={cn(fieldClass, "mt-1.5")}
               />
             </div>
@@ -595,12 +601,18 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
           <Choice label="Custom range" selected={options.pageMode === "custom"} onClick={() => onChange({ ...options, pageMode: "custom" })} />
         </ChoiceRow>
         {options.pageMode === "custom" && (
-          <input
-            value={options.pages}
-            onChange={(event) => onChange({ ...options, pages: event.target.value })}
-            placeholder="1, 3-5"
-            className={fieldClass}
-          />
+          <div>
+            <label className="block text-sm font-medium text-ink" htmlFor="wm-custom-pages">
+              Pages to watermark
+            </label>
+            <input
+              id="wm-custom-pages"
+              value={options.pages}
+              onChange={(event) => onChange({ ...options, pages: event.target.value })}
+              placeholder="1, 3-5"
+              className={cn(fieldClass, "mt-2")}
+            />
+          </div>
         )}
       </div>
     );
@@ -637,12 +649,18 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
           <Choice label="Custom range" selected={options.pageMode === "custom"} onClick={() => onChange({ ...options, pageMode: "custom" })} />
         </ChoiceRow>
         {options.pageMode === "custom" && (
-          <input
-            value={options.pages}
-            onChange={(event) => onChange({ ...options, pages: event.target.value })}
-            placeholder="1-5"
-            className={fieldClass}
-          />
+          <div>
+            <label className="block text-sm font-medium text-ink" htmlFor="ocr-custom-pages">
+              Pages to OCR
+            </label>
+            <input
+              id="ocr-custom-pages"
+              value={options.pages}
+              onChange={(event) => onChange({ ...options, pages: event.target.value })}
+              placeholder="1-5"
+              className={cn(fieldClass, "mt-2")}
+            />
+          </div>
         )}
       </div>
     );

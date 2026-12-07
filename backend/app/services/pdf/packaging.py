@@ -20,10 +20,28 @@ def stem_name(name: str, fallback: str = "document") -> str:
     return (cleaned or fallback)[:40]
 
 
+def _unique_arcname(desired: str, used: set[str]) -> str:
+    if desired not in used:
+        used.add(desired)
+        return desired
+    p = Path(desired)
+    suffix = p.suffix
+    stem = p.stem[: max(1, 74 - len(suffix))]
+    counter = 2
+    while True:
+        candidate = f"{stem}-{counter}{suffix}"
+        if candidate not in used:
+            used.add(candidate)
+            return candidate
+        counter += 1
+
+
 def write_zip(destination: Path, entries: list[tuple[str, Path]]) -> None:
+    used: set[str] = set()
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, path in entries:
-            archive.write(path, arcname=arc_name(name, "file"))
+            member = _unique_arcname(arc_name(name, "file"), used)
+            archive.write(path, arcname=member)
 
 
 def finalize_outputs(

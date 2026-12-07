@@ -1,31 +1,68 @@
 import { describe, expect, it } from "vitest";
-import { buildHeadTags, publicPaths, statusForPath } from "@/lib/seo";
+import robots from "@/app/robots";
+import sitemap from "@/app/sitemap";
+import { getAllBlogs } from "@/lib/blogs";
+import { canonicalUrlForPath, pageMetadata } from "@/lib/metadata";
+import { buildHeadTags, publicPaths, statusForPath, structuredData } from "@/lib/seo";
 import { getToolCopy } from "@/lib/tool-content";
 import { availableTools, getTool } from "@/lib/tools";
 
-describe("page metadata", () => {
+describe("page metadata and technical SEO", () => {
   it("includes a title, description, canonical URL, and structured data", () => {
     const head = buildHeadTags(
       {
-        title: "Home — Converter",
-        description: "Merge, split, compress, rotate, and convert PDFs in your browser. Files are processed for the task and then deleted.",
+        title: "Free PDF Converter Online — BestConvert",
+        description:
+          "Free PDF converter to merge, split, compress, rotate, and convert PDF, Word, Excel, PowerPoint, JPG, and HTML files.",
         path: "/",
       },
-      "https://convarter.example",
+      "https://bestconvert.site",
     );
-    expect(head).toContain("<title>Home — Converter</title>");
-    expect(head).toContain('rel="canonical" href="https://convarter.example/"');
+    expect(head).toContain("<title>Free PDF Converter Online — BestConvert</title>");
+    expect(head).toContain('rel="canonical" href="https://bestconvert.site/"');
     expect(head).toContain("og:description");
-    expect(head).toContain('property="og:image" content="https://convarter.example/og-image.png"');
+    expect(head).toContain('property="og:image" content="https://bestconvert.site/og-image.png"');
     expect(head).toContain('name="twitter:card" content="summary_large_image"');
-    expect(head).toContain('name="twitter:image" content="https://convarter.example/og-image.png"');
+    expect(head).toContain('name="twitter:image" content="https://bestconvert.site/og-image.png"');
     expect(head).toContain("WebSite");
+  });
+
+  it("normalizes canonical URLs, omits canonicals on 404 metadata, and sets article OG tags on blogs", () => {
+    expect(canonicalUrlForPath("/")).toBe("https://bestconvert.site/");
+    expect(canonicalUrlForPath("/merge-pdf/")).toBe("https://bestconvert.site/merge-pdf");
+
+    const homeMeta = pageMetadata("Free PDF Converter Online — BestConvert", "Desc", "/");
+    expect(homeMeta.alternates?.canonical).toBe("https://bestconvert.site/");
+    expect((homeMeta.openGraph as { url?: string })?.url).toBe("https://bestconvert.site/");
+
+    const notFoundMeta = pageMetadata("Page not found — BestConvert", "Missing", "/404", false, undefined, {
+      includeCanonical: false,
+      omitRobots: true,
+    });
+    expect(notFoundMeta.alternates).toBeUndefined();
+    expect(notFoundMeta.robots).toBeUndefined();
+
+    const blogMeta = pageMetadata(
+      "Compress PDF Under 100KB or 200KB Free — BestConvert",
+      "Blog desc",
+      "/blog/compress-pdf-under-100kb-200kb",
+      true,
+      "/blog/pdf-compression-profiles.png",
+      {
+        ogType: "article",
+        publishedTime: "2026-11-12",
+        authors: ["BestConvert Editorial Team"],
+        imageAlt: "How to Compress PDFs Under 100KB or 200KB",
+      },
+    );
+    expect(blogMeta.alternates?.canonical).toBe("https://bestconvert.site/blog/compress-pdf-under-100kb-200kb");
+    expect((blogMeta.openGraph as { type?: string })?.type).toBe("article");
   });
 
   it("marks tool pages and unknown addresses", () => {
     const tool = buildHeadTags(
-      { title: "Merge PDF online — Converter", description: "Combine PDFs.", path: "/merge-pdf" },
-      "https://convarter.example",
+      { title: "Merge PDF Online Free — BestConvert", description: "Combine PDFs.", path: "/merge-pdf" },
+      "https://bestconvert.site",
     );
     expect(tool).toContain("SoftwareApplication");
     expect(tool).toContain("FAQPage");
@@ -36,8 +73,9 @@ describe("page metadata", () => {
     expect(statusForPath("/contact")).toBe(200);
   });
 
-  it("lists indexable URLs including all 22 working tools", () => {
+  it("lists all 41 indexable URLs in publicPaths and sitemap.xml and configures robots.txt", () => {
     const paths = publicPaths();
+    expect(paths).toHaveLength(41);
     expect(paths).toContain("/");
     expect(paths).toContain("/contact");
     expect(paths).toContain("/merge-pdf");
@@ -46,9 +84,24 @@ describe("page metadata", () => {
     expect(paths).toContain("/edit-pdf");
     expect(paths).toContain("/ocr-pdf");
     expect(paths).toContain("/protect-pdf");
+
+    const entries = sitemap();
+    expect(entries).toHaveLength(41);
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/");
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/merge-pdf");
+    const blogEntry = entries.find((e) => e.url.endsWith("/blog/compress-pdf-under-100kb-200kb"));
+    expect(blogEntry?.lastModified).toBeTruthy();
+
+    const robotsConfig = robots();
+    expect(robotsConfig.sitemap).toBe("https://bestconvert.site/sitemap.xml");
+    expect(robotsConfig.rules).toEqual({
+      userAgent: "*",
+      allow: "/",
+      disallow: ["/api/"],
+    });
   });
 
-  it("gives every working tool a unique title, description, and matching FAQ", () => {
+  it("gives every working tool and blog article a unique BestConvert title with zero Convarter typos", () => {
     const titles = new Set<string>();
     const descriptions = new Set<string>();
     for (const tool of availableTools()) {
@@ -56,22 +109,35 @@ describe("page metadata", () => {
       expect(descriptions.has(tool.seoDescription)).toBe(false);
       titles.add(tool.seoTitle);
       descriptions.add(tool.seoDescription);
+      expect(tool.seoTitle).toMatch(/— BestConvert$/);
+      expect(tool.seoTitle.toLowerCase()).not.toContain("convarter");
+      expect(tool.seoDescription.toLowerCase()).not.toContain("convarter");
       expect(tool.seoTitle.length).toBeLessThan(70);
       expect(tool.seoDescription.length).toBeGreaterThan(80);
       expect(tool.seoDescription.length).toBeLessThan(180);
       const copy = getToolCopy(tool.slug);
-      expect(copy?.faqs).toHaveLength(3);
+      expect(copy?.faqs.length).toBeGreaterThanOrEqual(3);
       expect(copy?.heading).toBeTruthy();
       for (const slug of copy?.related ?? []) {
         expect(getTool(slug)?.status).toBe("available");
       }
+    }
+
+    for (const blog of getAllBlogs()) {
+      expect(titles.has(blog.seoTitle)).toBe(false);
+      expect(descriptions.has(blog.seoDescription)).toBe(false);
+      titles.add(blog.seoTitle);
+      descriptions.add(blog.seoDescription);
+      expect(blog.seoTitle).toMatch(/— BestConvert$/);
+      expect(blog.seoTitle.toLowerCase()).not.toContain("convarter");
+      expect(blog.seoDescription.toLowerCase()).not.toContain("convarter");
     }
   });
 
   it("escapes characters in titles", () => {
     const head = buildHeadTags(
       { title: `Tom & "Jerry"`, description: "A <description>", path: "/help" },
-      "https://convarter.example",
+      "https://bestconvert.site",
     );
     expect(head).toContain("Tom &amp; &quot;Jerry&quot;");
     expect(head).toContain("A &lt;description&gt;");
@@ -79,7 +145,7 @@ describe("page metadata", () => {
 
   it("enriches schema with FutureSolutionAI parentOrganization, creator and ecosystem sameAs", () => {
     const homeHead = buildHeadTags(
-      { title: "Home — Converter", description: "Home description.", path: "/" },
+      { title: "Free PDF Converter Online — BestConvert", description: "Home description.", path: "/" },
       "https://bestconvert.site",
     );
     expect(homeHead).toContain("FutureSolutionAI");
@@ -88,14 +154,14 @@ describe("page metadata", () => {
     expect(homeHead).toContain("https://bestdownloader.site");
 
     const toolHead = buildHeadTags(
-      { title: "Merge PDF — Converter", description: "Merge tool.", path: "/merge-pdf" },
+      { title: "Merge PDF Online Free — BestConvert", description: "Merge tool.", path: "/merge-pdf" },
       "https://bestconvert.site",
     );
     expect(toolHead).toContain('"creator":{"@type":"Organization","name":"FutureSolutionAI","url":"https://futuresolutionai.com"}');
     expect(toolHead).toContain('"parentOrganization":{"@type":"Organization","name":"FutureSolutionAI","url":"https://futuresolutionai.com"}');
   });
 
-  it("supports blog routing, indexability, and sitemap inclusion", () => {
+  it("supports blog routing, article OG type, BlogPosting schema, and sitemap inclusion", () => {
     expect(statusForPath("/blog")).toBe(200);
     expect(statusForPath("/blog/compress-pdf-under-100kb-200kb")).toBe(200);
     expect(statusForPath("/blog/not-a-real-blog")).toBe(404);
@@ -111,14 +177,50 @@ describe("page metadata", () => {
 
     const blogHead = buildHeadTags(
       {
-        title: "Compress PDF Under 100KB — Converter",
+        title: "Compress PDF Under 100KB or 200KB Free — BestConvert",
         description: "Compress PDF under 100KB guide.",
         path: "/blog/compress-pdf-under-100kb-200kb",
       },
       "https://bestconvert.site",
     );
+    expect(blogHead).toContain('property="og:type" content="article"');
     expect(blogHead).toContain("BlogPosting");
     expect(blogHead).toContain("BreadcrumbList");
     expect(blogHead).toContain("How to Compress PDFs Under 100KB or 200KB");
+  });
+
+  it("generates valid JSON-LD and BreadcrumbList structured data across trust, directory, and support pages", () => {
+    for (const p of ["/contact", "/privacy", "/terms", "/help", "/about", "/tools", "/convert-pdf"]) {
+      expect(statusForPath(p)).toBe(200);
+      expect(publicPaths()).toContain(p);
+      const data = JSON.stringify(structuredData({ title: `Title ${p}`, description: "Desc", path: p }, "https://bestconvert.site"));
+      expect(() => JSON.parse(data)).not.toThrow();
+      expect(data.toLowerCase()).not.toContain("convarter");
+    }
+
+    const helpHead = buildHeadTags(
+      {
+        title: "PDF Tool Help & Limits — BestConvert",
+        description: "Help description.",
+        path: "/help",
+      },
+      "https://bestconvert.site",
+    );
+    expect(helpHead).toContain("WebPage");
+    expect(helpHead).toContain("FAQPage");
+    expect(helpHead).toContain("BreadcrumbList");
+    expect(helpHead).toContain("Which tools accept multiple files vs. one file at a time?");
+    expect(helpHead).not.toContain("until a server restart");
+
+    const contactJson = JSON.stringify(
+      structuredData({ title: "Contact Us — BestConvert", description: "Contact", path: "/contact" }, "https://bestconvert.site"),
+    );
+    expect(contactJson).toContain("ContactPage");
+    expect(contactJson).toContain("BreadcrumbList");
+
+    const aboutJson = JSON.stringify(
+      structuredData({ title: "About BestConvert", description: "About", path: "/about" }, "https://bestconvert.site"),
+    );
+    expect(aboutJson).toContain("AboutPage");
   });
 });

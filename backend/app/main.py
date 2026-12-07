@@ -22,8 +22,82 @@ from app.api.routes import jobs, system, tools
 from app.config import get_settings
 from app.errors import AppError
 from app.services.jobs import JobStore
+from app.services.worker import cleanup_stale_worker_temps
 
 logger = logging.getLogger("convarter")
+_MULTIPART_OVERHEAD_BYTES = 2 * 1024 * 1024
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class _MaxBodySizeMiddleware:
+    """Cut off oversized POST bodies while streaming before multipart spooling fills /tmp."""
+
+    def __init__(self, app, max_bytes: int, max_total_mb: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+        self.max_total_mb = max_total_mb
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        headers = {k.lower(): v for k, v in scope.get("headers", ())}
+        raw_len = headers.get(b"content-length")
+        if raw_len is not None:
+            try:
+                if int(raw_len) > self.max_bytes:
+                    await self._reject(scope, receive, send)
+                    return
+            except ValueError:
+                pass
+
+        seen = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.max_bytes:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except _BodyTooLarge:
+            if not response_started:
+                await self._reject(scope, receive, send)
+            else:
+                raise
+
+    async def _reject(self, scope, receive, send) -> None:
+        response = JSONResponse(
+            status_code=413,
+            content={
+                "error": {
+                    "code": "total_too_large",
+                    "message": f"Those files add up to more than {self.max_total_mb} MB. Remove one and try again.",
+                }
+            },
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "X-Frame-Options": "DENY",
+                "Cache-Control": "no-store",
+            },
+        )
+        await response(scope, receive, send)
 
 
 def _configure_logging() -> None:
@@ -35,12 +109,19 @@ def _configure_logging() -> None:
     )
 
 
-async def _cleanup_loop(store: JobStore, interval: int) -> None:
+async def _cleanup_loop(store: JobStore, interval: int, temp_max_age: int) -> None:
+    sleep_seconds = max(5, interval)
     while True:
-        await asyncio.sleep(max(5, interval))
-        removed = await asyncio.to_thread(store.cleanup_expired)
-        if removed:
-            logger.info("removed %s expired jobs", removed)
+        await asyncio.sleep(sleep_seconds)
+        try:
+            removed = await asyncio.to_thread(store.cleanup_expired)
+            swept_temps = await asyncio.to_thread(cleanup_stale_worker_temps, temp_max_age)
+            if removed or swept_temps:
+                logger.info("cleanup cycle removed_jobs=%s swept_worker_temps=%s", removed, swept_temps)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("cleanup scheduler iteration failed; retrying next cycle")
 
 
 def create_app() -> FastAPI:
@@ -51,9 +132,13 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         store.prepare()
+        cleanup_stale_worker_temps(max_age_seconds=0)
         app.state.store = store
         app.state.settings = settings
-        task = asyncio.create_task(_cleanup_loop(store, settings.cleanup_interval_seconds))
+        temp_max_age = max(180, settings.conversion_timeout_seconds + 60)
+        task = asyncio.create_task(
+            _cleanup_loop(store, settings.cleanup_interval_seconds, temp_max_age)
+        )
         logger.info("api ready environment=%s", settings.environment)
         try:
             yield
@@ -152,6 +237,11 @@ def create_app() -> FastAPI:
     app.include_router(system.router)
     app.include_router(tools.router)
     app.include_router(jobs.router)
+    app.add_middleware(
+        _MaxBodySizeMiddleware,
+        max_bytes=max(settings.max_file_bytes, settings.max_total_bytes) + _MULTIPART_OVERHEAD_BYTES,
+        max_total_mb=settings.max_total_size_mb,
+    )
     return app
 
 

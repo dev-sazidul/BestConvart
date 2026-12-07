@@ -17,7 +17,7 @@ import ssl
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-from app.errors import InvalidOptionError
+from app.errors import FileTooLargeError, InvalidOptionError
 
 _BLOCKED_HOSTS = {
     "localhost",
@@ -40,7 +40,8 @@ _EMBED = re.compile(
 _UNSAFE_URL = re.compile(r"(?i)\b(?:file|javascript|data):")
 
 _MAX_REDIRECTS = 5
-_MAX_RESOURCE_BYTES = 10 * 1024 * 1024
+MAX_HTML_URL_RESPONSE_MB = 10
+_MAX_RESOURCE_BYTES = MAX_HTML_URL_RESPONSE_MB * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -175,7 +176,10 @@ def fetch_pinned_public_url(
                     break
                 total += len(chunk)
                 if total > max_bytes:
-                    raise InvalidOptionError("A remote resource exceeded the maximum allowed size.")
+                    limit_mb = max(1, max_bytes // (1024 * 1024))
+                    raise FileTooLargeError(
+                        f"That web page or resource exceeded the {limit_mb} MB response limit."
+                    )
                 chunks.append(chunk)
             return status, resp_headers, b"".join(chunks)
         finally:

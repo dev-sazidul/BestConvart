@@ -7,6 +7,8 @@ export const metadata: Metadata = pageMetadata(
   "That page doesn't exist on BestConvert.",
   "/404",
   false,
+  undefined,
+  { includeCanonical: false, omitRobots: true },
 );
 
 export default function NotFound() {

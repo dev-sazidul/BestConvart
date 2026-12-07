@@ -69,35 +69,37 @@ def compress_pdfs(files: list[SavedFile], directory: Path, *, quality: str) -> P
 
 def _compress_one(source: Path, destination: Path, profile: dict) -> None:
     candidates: list[Path] = []
-    structural = destination.with_name(destination.stem + "-structural.pdf")
-    if _structural(source, structural):
-        candidates.append(structural)
-    if profile["rewrite"]:
-        rewritten = destination.with_name(destination.stem + "-images.pdf")
-        if _recompress_images(source, rewritten, profile["quality"], profile["dpi"]):
-            candidates.append(rewritten)
-    if profile["raster"] and _has_images(source):
-        raster = destination.with_name(destination.stem + "-raster.pdf")
-        if _rasterize(source, raster, profile["dpi"], profile["quality"]):
-            candidates.append(raster)
+    try:
+        structural = destination.with_name(destination.stem + "-structural.pdf")
+        if _structural(source, structural):
+            candidates.append(structural)
+        if profile["rewrite"]:
+            rewritten = destination.with_name(destination.stem + "-images.pdf")
+            if _recompress_images(source, rewritten, profile["quality"], profile["dpi"]):
+                candidates.append(rewritten)
+        if profile["raster"] and _has_images(source):
+            raster = destination.with_name(destination.stem + "-raster.pdf")
+            if _rasterize(source, raster, profile["dpi"], profile["quality"]):
+                candidates.append(raster)
 
-    original_size = source.stat().st_size
-    page_count = _page_count(source)
-    valid = [
-        path
-        for path in candidates
-        if path.is_file() and path.stat().st_size > 0 and _usable(path, page_count)
-    ]
-    if not valid:
-        raise ProcessingFailedError()
-    best = min(valid, key=lambda path: path.stat().st_size)
-    if best.stat().st_size >= original_size:
-        shutil.copyfile(source, destination)
-    else:
-        shutil.copyfile(best, destination)
-    for path in valid:
-        if path.resolve() != destination.resolve():
-            path.unlink(missing_ok=True)
+        original_size = source.stat().st_size
+        page_count = _page_count(source)
+        valid = [
+            path
+            for path in candidates
+            if path.is_file() and path.stat().st_size > 0 and _usable(path, page_count)
+        ]
+        if not valid:
+            raise ProcessingFailedError()
+        best = min(valid, key=lambda path: path.stat().st_size)
+        if best.stat().st_size >= original_size:
+            shutil.copyfile(source, destination)
+        else:
+            shutil.copyfile(best, destination)
+    finally:
+        for path in candidates:
+            if path.resolve() != destination.resolve():
+                path.unlink(missing_ok=True)
 
 
 def _structural(source: Path, destination: Path) -> bool:
@@ -128,7 +130,7 @@ def _recompress_images(source: Path, destination: Path, quality: int, dpi_target
             if hasattr(document, "rewrite_images"):
                 try:
                     document.rewrite_images(
-                        dpi_threshold=dpi_target,
+                        dpi_threshold=dpi_target + 15,
                         dpi_target=dpi_target,
                         quality=quality,
                     )

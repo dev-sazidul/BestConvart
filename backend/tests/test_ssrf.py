@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.errors import InvalidOptionError
+from app.errors import FileTooLargeError, InvalidOptionError
+from app.services.convert.formats import prepare_office
 from app.services.convert.html_policy import (
     fetch_pinned_public_url,
     normalize_public_url,
@@ -136,3 +137,37 @@ def test_legitimate_public_url_fetch_succeeds():
     assert status == 200
     assert "text/html" in headers.get("content-type", "")
     assert b"Example Domain" in body
+
+
+def test_oversized_remote_response_and_office_zip_bomb_rejected(tmp_path):
+    import zipfile
+
+    # 1) Remote response exceeding max_bytes raises FileTooLargeError (413)
+    class HugeResp:
+        status = 200
+
+        def getheaders(self):
+            return [("Content-Type", "text/html")]
+
+        def read(self, _n=65536):
+            return b"A" * 65536
+
+    def fake_getaddrinfo(host, port, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    with (
+        patch("app.services.convert.html_policy.socket.getaddrinfo", side_effect=fake_getaddrinfo),
+        patch("app.services.convert.html_policy.socket.create_connection", return_value=MagicMock()),
+        patch("app.services.convert.html_policy.http.client.HTTPConnection.send", new=lambda self, _d: None),
+        patch("app.services.convert.html_policy.http.client.HTTPConnection.getresponse", return_value=HugeResp()),
+    ):
+        with pytest.raises(FileTooLargeError):
+            fetch_pinned_public_url("http://public.example.com/huge", max_bytes=100_000)
+
+    # 2) Compressed DOCX archive expanding past max_uncompressed_bytes raises FileTooLargeError (413)
+    bomb_path = tmp_path / "bomb.docx"
+    with zipfile.ZipFile(bomb_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("word/document.xml", b"0" * 500_000)
+    assert bomb_path.stat().st_size < 10_000
+    with pytest.raises(FileTooLargeError):
+        prepare_office(bomb_path, "bomb.docx", {"doc", "docx"}, max_uncompressed_bytes=100_000)
