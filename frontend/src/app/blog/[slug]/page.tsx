@@ -12,7 +12,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const post = getBlogBySlug(slug);
   if (!post) {
-    return pageMetadata("Blog Post Not Found — BestConvert", "The requested blog post does not exist.", `/blog/${slug}`, false);
+    return pageMetadata(
+      "Blog Post Not Found — BestConvert",
+      "The requested blog post does not exist.",
+      `/blog/${slug}`,
+      false,
+      undefined,
+      { includeCanonical: false, omitRobots: true },
+    );
   }
   return pageMetadata(post.seoTitle, post.seoDescription, `/blog/${post.slug}`, true, post.image, {
     ogType: "article",

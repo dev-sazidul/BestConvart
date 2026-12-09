@@ -36,6 +36,7 @@ export function Dropzone({
         <input
           ref={inputRef}
           type="file"
+          aria-label={title}
           className="sr-only"
           accept={accept.join(",")}
           multiple={multiple}
@@ -73,6 +74,7 @@ export function Dropzone({
       <input
         ref={inputRef}
         type="file"
+        aria-label={title}
         className="sr-only"
         accept={accept.join(",")}
         multiple={multiple}

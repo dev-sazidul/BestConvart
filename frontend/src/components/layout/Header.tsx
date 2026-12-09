@@ -79,7 +79,6 @@ export function Header() {
                 convertOpen || onToolsPage ? "text-primary" : "text-ink/80",
               )}
               aria-expanded={convertOpen}
-              aria-haspopup="true"
               aria-controls="all-tools-menu"
               onClick={() => {
                 setMoreOpen(false);
@@ -93,7 +92,8 @@ export function Header() {
               <div
                 id="all-tools-menu"
                 className="fixed inset-x-4 top-16 z-40 mx-auto max-h-[min(36rem,calc(100vh-5.5rem))] w-[min(56rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-card"
-                role="menu"
+                role="region"
+                aria-label="All PDF tools"
               >
                 <MoreMenu onNavigate={() => setConvertOpen(false)} />
               </div>
@@ -113,10 +113,9 @@ export function Header() {
                 moreOpen ? "text-primary" : "text-ink",
               )}
               aria-expanded={moreOpen}
-              aria-haspopup="true"
               aria-controls="more-menu"
-              aria-label="More"
-              title="More"
+              aria-label="More tools"
+              title="More tools"
               onClick={() => {
                 setConvertOpen(false);
                 setMoreOpen((open) => !open);
@@ -132,7 +131,8 @@ export function Header() {
               <div
                 id="more-menu"
                 className="z-40 max-h-[min(36rem,calc(100vh-5.5rem))] overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-card max-lg:fixed max-lg:inset-x-4 max-lg:top-16 lg:absolute lg:right-0 lg:top-12 lg:w-[min(56rem,calc(100vw-3rem))]"
-                role="menu"
+                role="region"
+                aria-label="More PDF tools"
               >
                 <MoreMenu onNavigate={() => setMoreOpen(false)} />
               </div>

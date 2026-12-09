@@ -8,6 +8,7 @@ import {
   maxRequestBytes,
   readJson,
 } from "@/lib/converter";
+import { checkRateLimit, extractClientIpHash, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,10 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
     return apiError(400, "invalid_option", "Send the PDF as a form upload.");
+  }
+  const rate = checkRateLimit({ scope: "preview", ipHash: extractClientIpHash(request) });
+  if (!rate.allowed) {
+    return rateLimitedResponse(rate.retryAfterSeconds);
   }
 
   const limit = maxRequestBytes();

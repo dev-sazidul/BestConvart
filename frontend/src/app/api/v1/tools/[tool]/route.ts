@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { checkRateLimit, extractClientIpHash, rateLimitedResponse } from "@/lib/rate-limit";
 import {
   NO_STORE,
   apiError,
@@ -28,6 +29,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ too
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
     return apiError(400, "invalid_option", "Send the files as a form upload.");
+  }
+  const rate = checkRateLimit({ scope: "tool", ipHash: extractClientIpHash(request) });
+  if (!rate.allowed) {
+    return rateLimitedResponse(rate.retryAfterSeconds);
   }
   const limit = maxRequestBytes();
   const tooLarge = () =>

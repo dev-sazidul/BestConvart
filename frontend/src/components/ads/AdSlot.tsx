@@ -1,7 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { adsenseClient, adsenseSlotId, type AdSlotId } from "@/lib/ads";
+import { adsenseClient, adsenseSlotId, isAdEligiblePath, type AdSlotId } from "@/lib/ads";
 import { cn } from "@/lib/utils";
 
 const formatClass = {
@@ -18,16 +19,19 @@ export function AdSlot({
   format?: keyof typeof formatClass;
   className?: string;
 }) {
+  const pathname = usePathname();
   const client = adsenseClient();
   const slotId = adsenseSlotId(slot);
-  const live = Boolean(client && slotId);
+  // Google AdSense Program Policies prohibit serving ad units on 404/error or non-content screens.
+  const eligiblePage = isAdEligiblePath(pathname);
+  const live = Boolean(client && slotId && eligiblePage);
 
   useEffect(() => {
     if (!live) return;
-    const scriptId = "converter-adsense";
-    if (!document.getElementById(scriptId)) {
+    // RootLayout loads adsbygoogle.js with id="convarter-adsense"; check both ids to prevent duplicate script injection.
+    if (!document.getElementById("convarter-adsense") && !document.getElementById("converter-adsense")) {
       const script = document.createElement("script");
-      script.id = scriptId;
+      script.id = "convarter-adsense";
       script.async = true;
       script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
       script.crossOrigin = "anonymous";

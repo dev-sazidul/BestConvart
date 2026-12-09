@@ -6,8 +6,13 @@ import { useLimits } from "@/components/limits/LimitsProvider";
 import { Button } from "@/components/ui/Button";
 import { Dropzone } from "@/components/upload/Dropzone";
 import { ResultPanel } from "@/components/upload/ResultPanel";
-import { ApiError, postForm, type JobResult } from "@/lib/api";
-import { isOverlayImageFile, matchesContent, unsupportedFileMessage, validateIncomingFiles, validateOverlayImage } from "@/lib/files";
+import { ApiError, postForm, toApiError, type JobResult } from "@/lib/api";
+import {
+  isOverlayImageFile,
+  validateContentDetailed,
+  validateIncomingFilesDetailed,
+  validateOverlayImageDetailed,
+} from "@/lib/files";
 import {
   resolveOutputKind,
   trackConversionFailure,
@@ -40,10 +45,23 @@ async function fetchPagePreview(file: File, page: number, signal?: AbortSignal):
   form.append("files", file, file.name);
   form.set("page", String(page));
   form.set("include_text", "false");
-  const res = await fetch("/api/v1/tools/preview", { method: "POST", body: form, signal });
-  const body = (await res.json().catch(() => null)) as PagePreview & { error?: { message?: string } };
+  let res: Response;
+  try {
+    res = await fetch("/api/v1/tools/preview", { method: "POST", body: form, signal });
+  } catch {
+    if (signal?.aborted) throw new ApiError("aborted", "The preview request was cancelled.", 0);
+    throw toApiError(0, null);
+  }
+  const body = (await res.json().catch(() => null)) as (PagePreview & { error?: { code?: string; message?: string } }) | null;
   if (!res.ok || !body?.image) {
-    throw new Error(body?.error?.message || "We couldn't preview that PDF.");
+    if (body && typeof body === "object" && "error" in body && body.error?.message) {
+      throw toApiError(res.status, body);
+    }
+    throw new ApiError(
+      res.status === 413 ? "file_too_large" : "preview_failed",
+      "We couldn't preview that PDF.",
+      res.status,
+    );
   }
   return body;
 }
@@ -76,6 +94,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   const previewAbortRef = useRef<AbortController | null>(null);
   const sigObjectUrlRef = useRef<string | null>(null);
   const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const stateRevRef = useRef(0);
 
   const replaceSigUrl = useCallback((nextUrl: string | null) => {
     if (sigObjectUrlRef.current) {
@@ -91,37 +110,69 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     }
   }, []);
 
-  const loadPage = useCallback(async (file: File, page: number) => {
-    previewAbortRef.current?.abort();
-    const controller = new AbortController();
-    previewAbortRef.current = controller;
-    setLoadingPreview(true);
-    setError(null);
-    try {
-      const data = await fetchPagePreview(file, page, controller.signal);
-      setPageCount(data.page_count);
-      setPreviews((prev) => ({ ...prev, [page]: data }));
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : "Could not load page preview.");
-    } finally {
-      if (previewAbortRef.current === controller) {
-        setLoadingPreview(false);
+  const loadPage = useCallback(
+    async (file: File, page: number) => {
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      setLoadingPreview(true);
+      setError(null);
+      try {
+        const data = await fetchPagePreview(file, page, controller.signal);
+        setPageCount(data.page_count);
+        setPreviews((prev) => ({ ...prev, [page]: data }));
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof ApiError && err.code === "aborted")) return;
+        const code = err instanceof ApiError ? err.code : "preview_failed";
+        const status = err instanceof ApiError ? err.status : 0;
+        trackConversionFailure({
+          attemptId: `preview:${tool.slug}:rev${stateRevRef.current}:p${page}:${code}`,
+          tool,
+          fileCount: 1,
+          errorCode: code,
+          failureSource: "server",
+          httpStatus: status,
+        });
+        setError(err instanceof Error ? err.message : "Could not load page preview.");
+      } finally {
+        if (previewAbortRef.current === controller) {
+          setLoadingPreview(false);
+        }
       }
-    }
-  }, []);
+    },
+    [tool],
+  );
 
   async function onPdfFiles(incoming: File[]) {
-    const { accepted, error: problem } = validateIncomingFiles(incoming, [], tool, limits);
+    if (incoming.length === 0) return;
+    const { accepted, error: problem, errorCode } = validateIncomingFilesDetailed(incoming, [], tool, limits);
     if (problem || accepted.length === 0) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: incoming.length,
+        errorCode: errorCode ?? "empty_upload",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(problem || tool.minMessage);
       return;
     }
     const file = accepted[0];
-    if (!(await matchesContent(file, tool.slug))) {
-      setError(unsupportedFileMessage(file.name, tool));
+    const contentFailure = await validateContentDetailed(file, tool);
+    if (contentFailure) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: contentFailure.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(contentFailure.message);
       return;
     }
+    stateRevRef.current += 1;
     trackFileUpload({
       uploadId: crypto.randomUUID(),
       tool,
@@ -150,6 +201,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     if (!canvas) return;
     canvas.toBlob((blob) => {
       if (!blob) return;
+      stateRevRef.current += 1;
       const file = new File([blob], "signature.png", { type: "image/png" });
       setSigFile(file);
       replaceSigUrl(URL.createObjectURL(blob));
@@ -163,6 +215,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     const ctx = canvas.getContext("2d");
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
     if (sigMode === "draw") {
+      stateRevRef.current += 1;
       setSigFile(null);
       replaceSigUrl(null);
     }
@@ -210,12 +263,28 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   async function onUploadSignature(file: File | null) {
     if (!file) return;
-    const overlayErr = validateOverlayImage(file, limits, pdfFile?.size ?? 0);
+    const overlayErr = validateOverlayImageDetailed(file, limits, pdfFile?.size ?? 0);
     if (overlayErr) {
-      setError(overlayErr);
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: overlayErr.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(overlayErr.message);
       return;
     }
     if (!(await isOverlayImageFile(file))) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "invalid_image",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`“${file.name}” needs to be a PNG or JPG image.`);
       return;
     }
@@ -225,9 +294,18 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     img.onload = () => {
       if (img.naturalWidth * img.naturalHeight > maxPixels) {
         URL.revokeObjectURL(url);
+        trackConversionFailure({
+          attemptId: crypto.randomUUID(),
+          tool,
+          fileCount: 1,
+          errorCode: "image_too_large",
+          failureSource: "client",
+          httpStatus: 0,
+        });
         setError(`“${file.name}” is too large to process.`);
         return;
       }
+      stateRevRef.current += 1;
       setError(null);
       trackFileUpload({
         uploadId: crypto.randomUUID(),
@@ -242,6 +320,14 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "invalid_image",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`“${file.name}” is damaged or isn't a supported image.`);
     };
     img.src = url;
@@ -249,13 +335,30 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   function placeSignatureOnCurrentPage() {
     if (!sigFile) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:invalid_option`,
+        tool,
+        fileCount: pdfFile ? 1 : 0,
+        errorCode: "invalid_option",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Draw or upload a signature first.");
       return;
     }
     if (placements.length >= 50) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 2,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many signature placements (maximum 50).");
       return;
     }
+    stateRevRef.current += 1;
     const preview = previews[currentPage];
     const pageRatio = preview ? preview.width / Math.max(1, preview.height) : 0.77;
     const width = 0.25;
@@ -299,21 +402,54 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   async function onSubmit() {
     if (submitting) return;
+    const currentFiles = (pdfFile ? 1 : 0) + (sigFile ? 1 : 0);
     if (!pdfFile || !sigFile) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:${pdfFile ? "invalid_option" : "empty_upload"}`,
+        tool,
+        fileCount: currentFiles,
+        errorCode: pdfFile ? "invalid_option" : "empty_upload",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Upload a PDF and create or upload a signature.");
       return;
     }
     if (placements.length === 0) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:invalid_option`,
+        tool,
+        fileCount: 2,
+        errorCode: "invalid_option",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Click “Place signature on page” before saving.");
       return;
     }
     if (placements.length > 50) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 2,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many signature placements (maximum 50).");
       return;
     }
-    const overlayErr = validateOverlayImage(sigFile, limits, pdfFile.size);
+    const overlayErr = validateOverlayImageDetailed(sigFile, limits, pdfFile.size);
     if (overlayErr) {
-      setError(overlayErr);
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:${overlayErr.code}`,
+        tool,
+        fileCount: 2,
+        errorCode: overlayErr.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(overlayErr.message);
       return;
     }
     setSubmitting(true);
@@ -365,6 +501,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
         tool,
         fileCount: inputFileCount,
         errorCode: err instanceof ApiError ? err.code : "processing_failed",
+        failureSource: "server",
         httpStatus: err instanceof ApiError ? err.status : 0,
       });
       setError(err instanceof ApiError ? err.message : "We couldn't sign that PDF.");
@@ -378,6 +515,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   function resetAll() {
     abortRef.current?.abort();
     previewAbortRef.current?.abort();
+    stateRevRef.current += 1;
     setPdfFile(null);
     setPreviews({});
     setPlacements([]);
@@ -444,6 +582,8 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                   ref={canvasRef}
                   width={480}
                   height={160}
+                  role="img"
+                  aria-label="Signature drawing pad"
                   onPointerDown={onPointerDownCanvas}
                   onPointerMove={onPointerMoveCanvas}
                   onPointerUp={onPointerUpCanvas}
@@ -476,6 +616,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
             ) : (
               <input
                 type="file"
+                aria-label="Upload signature image (PNG or JPG)"
                 accept="image/png,image/jpeg,.png,.jpg,.jpeg"
                 onChange={(e) => void onUploadSignature(e.target.files?.[0] ?? null)}
                 className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-primary-soft file:px-3 file:py-2 file:text-sm file:font-semibold file:text-primary"
@@ -550,6 +691,7 @@ export function SignPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                 <button
                   type="button"
                   onClick={() => {
+                    stateRevRef.current += 1;
                     setPlacements((prev) => prev.filter((p) => p.id !== selectedPlacement.id));
                     setSelectedId(null);
                   }}

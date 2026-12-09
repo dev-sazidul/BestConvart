@@ -177,5 +177,24 @@ describe("POST /api/v1/contact route", () => {
       ),
     );
     expect(blocked.status).toBe(429);
+
+    // Spoofing random leftmost X-Forwarded-For headers behind Cloudflare + Nginx cannot bypass the 429 limit
+    const spoofAttempt = new Request("https://bestconvert.site/api/v1/contact", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": ip,
+        "x-forwarded-for": `45.33.22.${Math.floor(Math.random() * 200) + 1}, ${ip}, 172.64.100.12`,
+        "x-real-ip": "172.64.100.12",
+      },
+      body: JSON.stringify({
+        name: "Rate Tester",
+        email: "rate@example.com",
+        subject: "Spoofed XFF bypass attempt",
+        message: "Attempting to bypass contact rate limit via leftmost X-Forwarded-For spoofing.",
+      }),
+    });
+    const spoofBlocked = await postContact(spoofAttempt);
+    expect(spoofBlocked.status).toBe(429);
   });
 });

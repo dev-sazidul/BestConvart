@@ -1,6 +1,30 @@
 import { defaultLimits, type Limits } from "@/lib/api";
 import type { ToolDefinition } from "@/lib/tools";
 
+export type ValidationErrorCode =
+  | "empty_upload"
+  | "unsupported_type"
+  | "invalid_pdf"
+  | "invalid_image"
+  | "image_too_large"
+  | "file_too_large"
+  | "total_too_large"
+  | "too_many_files"
+  | "too_few_files"
+  | "too_many_pages"
+  | "invalid_range"
+  | "invalid_url"
+  | "invalid_password"
+  | "authorization_required"
+  | "invalid_option"
+  | "too_many_operations"
+  | "unreadable_file";
+
+export type ValidationFailure = {
+  code: ValidationErrorCode;
+  message: string;
+};
+
 export type ToolOptions = {
   splitMode: "ranges" | "pages" | "interval";
   ranges: string;
@@ -192,58 +216,117 @@ function hasPdfHeader(head: Uint8Array, anywhereInHead = false): boolean {
 }
 
 export function isJpegFile(file: File): Promise<boolean> {
-  return readHead(file, 3).then((head) => head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff);
+  return readHead(file, 3)
+    .then((head) => head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)
+    .catch(() => false);
 }
 
 export function isOverlayImageFile(file: File): Promise<boolean> {
-  return readHead(file, 8).then(
-    (head) =>
-      (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) ||
-      (head.length >= 8 && startsWith(head, PNG_MAGIC)),
-  );
+  return readHead(file, 8)
+    .then(
+      (head) =>
+        (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) ||
+        (head.length >= 8 && startsWith(head, PNG_MAGIC)),
+    )
+    .catch(() => false);
 }
 
-export function validateOverlayImage(file: File, limits: Limits, existingTotalBytes = 0): string | null {
+export function validateOverlayImageDetailed(
+  file: File,
+  limits: Limits,
+  existingTotalBytes = 0,
+): ValidationFailure | null {
   if (!matchesAccept(file, OVERLAY_ACCEPT)) {
-    return `“${file.name}” needs to be a PNG or JPG image.`;
+    return { code: "unsupported_type", message: `“${file.name}” needs to be a PNG or JPG image.` };
   }
   if (file.size <= 0) {
-    return `“${file.name}” is empty.`;
+    return { code: "empty_upload", message: `“${file.name}” is empty.` };
   }
   const maxBytes = limits.max_file_size_mb * 1024 * 1024;
   if (file.size > maxBytes) {
-    return `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`;
+    return {
+      code: "file_too_large",
+      message: `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`,
+    };
   }
   const maxTotal = limits.max_total_size_mb * 1024 * 1024;
   if (existingTotalBytes + file.size > maxTotal) {
-    return `Those files add up to more than ${limits.max_total_size_mb} MB.`;
+    return {
+      code: "total_too_large",
+      message: `Those files add up to more than ${limits.max_total_size_mb} MB.`,
+    };
   }
   return null;
+}
+
+export function validateOverlayImage(file: File, limits: Limits, existingTotalBytes = 0): string | null {
+  return validateOverlayImageDetailed(file, limits, existingTotalBytes)?.message ?? null;
 }
 
 export function needsContentCheck(slug: string): boolean {
   return CONTENT_SLUGS.has(slug);
 }
 
+export async function validateContentDetailed(
+  file: File,
+  tool: ToolDefinition,
+): Promise<ValidationFailure | null> {
+  if (!needsContentCheck(tool.slug)) return null;
+  try {
+    if (tool.slug === "jpg-to-pdf") {
+      const head = await readHead(file, 3);
+      const ok = head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      return ok ? null : { code: "invalid_image", message: unsupportedFileMessage(file.name, tool) };
+    }
+    if (PDF_SLUGS.has(tool.slug)) {
+      const head = await readHead(file, 1024);
+      const ok = hasPdfHeader(head, tool.slug === "repair-pdf");
+      return ok ? null : { code: "invalid_pdf", message: unsupportedFileMessage(file.name, tool) };
+    }
+    const head = await readHead(file, tool.slug === "html-to-pdf" ? 512 : 8);
+    const name = file.name.toLowerCase();
+    let ok = true;
+    if (tool.slug === "word-to-pdf") {
+      ok = name.endsWith(".docx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".doc") && startsWith(head, OLE_MAGIC);
+    } else if (tool.slug === "excel-to-pdf") {
+      ok = name.endsWith(".xlsx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".xls") && startsWith(head, OLE_MAGIC);
+    } else if (tool.slug === "powerpoint-to-pdf") {
+      ok = name.endsWith(".pptx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".ppt") && startsWith(head, OLE_MAGIC);
+    } else if (tool.slug === "html-to-pdf") {
+      ok = looksLikeHtml(head);
+    }
+    return ok ? null : { code: "unsupported_type", message: unsupportedFileMessage(file.name, tool) };
+  } catch {
+    return { code: "unreadable_file", message: unsupportedFileMessage(file.name, tool) };
+  }
+}
+
 export async function matchesContent(file: File, slug: string): Promise<boolean> {
-  if (slug === "jpg-to-pdf") return isJpegFile(file);
-  if (PDF_SLUGS.has(slug)) {
-    const head = await readHead(file, 1024);
-    return hasPdfHeader(head, slug === "repair-pdf");
+  try {
+    if (slug === "jpg-to-pdf") {
+      const head = await readHead(file, 3);
+      return head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    }
+    if (PDF_SLUGS.has(slug)) {
+      const head = await readHead(file, 1024);
+      return hasPdfHeader(head, slug === "repair-pdf");
+    }
+    const head = await readHead(file, slug === "html-to-pdf" ? 512 : 8);
+    const name = file.name.toLowerCase();
+    if (slug === "word-to-pdf") {
+      return name.endsWith(".docx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".doc") && startsWith(head, OLE_MAGIC);
+    }
+    if (slug === "excel-to-pdf") {
+      return name.endsWith(".xlsx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".xls") && startsWith(head, OLE_MAGIC);
+    }
+    if (slug === "powerpoint-to-pdf") {
+      return name.endsWith(".pptx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".ppt") && startsWith(head, OLE_MAGIC);
+    }
+    if (slug === "html-to-pdf") return looksLikeHtml(head);
+    return true;
+  } catch {
+    return false;
   }
-  const head = await readHead(file, slug === "html-to-pdf" ? 512 : 8);
-  const name = file.name.toLowerCase();
-  if (slug === "word-to-pdf") {
-    return name.endsWith(".docx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".doc") && startsWith(head, OLE_MAGIC);
-  }
-  if (slug === "excel-to-pdf") {
-    return name.endsWith(".xlsx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".xls") && startsWith(head, OLE_MAGIC);
-  }
-  if (slug === "powerpoint-to-pdf") {
-    return name.endsWith(".pptx") ? startsWith(head, ZIP_MAGIC) : name.endsWith(".ppt") && startsWith(head, OLE_MAGIC);
-  }
-  if (slug === "html-to-pdf") return looksLikeHtml(head);
-  return true;
 }
 
 function looksLikeHtml(head: Uint8Array): boolean {
@@ -319,38 +402,48 @@ function isBlockedAddress(host: string): boolean {
   return false;
 }
 
-export function validatePageList(value: string, maxPages?: number): string | null {
+export function validatePageListDetailed(value: string, maxPages?: number): ValidationFailure | null {
   const cleaned = value.trim();
-  if (!cleaned) return "Enter at least one page, such as 1-3 or 1,4,7-9.";
-  if (cleaned.length > 2000) return "That page list is too long.";
+  if (!cleaned) return { code: "invalid_range", message: "Enter at least one page, such as 1-3 or 1,4,7-9." };
+  if (cleaned.length > 2000) return { code: "invalid_range", message: "That page list is too long." };
   const parts = cleaned.split(",").map((part) => part.trim());
   if (parts.some((part) => part === "")) {
-    return "There's an empty entry in the page list. Use a format like 1-3,5.";
+    return { code: "invalid_range", message: "There's an empty entry in the page list. Use a format like 1-3,5." };
   }
   for (const part of parts) {
     if (!PAGE_TOKEN.test(part)) {
-      return `“${part}” isn't a valid page or range. Use numbers like 1-3,5.`;
+      return { code: "invalid_range", message: `“${part}” isn't a valid page or range. Use numbers like 1-3,5.` };
     }
     if (part.includes("-")) {
       const [start, end] = part.split("-").map(Number);
-      if (start < 1 || end < 1) return "Page numbers start at 1.";
-      if (end < start) return `Range ${part} goes backwards. Put the smaller page first.`;
+      if (start < 1 || end < 1) return { code: "invalid_range", message: "Page numbers start at 1." };
+      if (end < start) {
+        return { code: "invalid_range", message: `Range ${part} goes backwards. Put the smaller page first.` };
+      }
       if (maxPages && (start > maxPages || end > maxPages)) {
-        return `Page numbers cannot exceed the ${maxPages}-page limit.`;
+        return { code: "too_many_pages", message: `Page numbers cannot exceed the ${maxPages}-page limit.` };
       }
     } else {
       const num = Number(part);
-      if (num < 1) return "Page numbers start at 1.";
+      if (num < 1) return { code: "invalid_range", message: "Page numbers start at 1." };
       if (maxPages && num > maxPages) {
-        return `Page numbers cannot exceed the ${maxPages}-page limit.`;
+        return { code: "too_many_pages", message: `Page numbers cannot exceed the ${maxPages}-page limit.` };
       }
     }
   }
   return null;
 }
 
-function validateSplitRanges(value: string, separate: boolean, maxPages: number): string | null {
-  const syntaxError = validatePageList(value, maxPages);
+export function validatePageList(value: string, maxPages?: number): string | null {
+  return validatePageListDetailed(value, maxPages)?.message ?? null;
+}
+
+function validateSplitRangesDetailed(
+  value: string,
+  separate: boolean,
+  maxPages: number,
+): ValidationFailure | null {
+  const syntaxError = validatePageListDetailed(value, maxPages);
   if (syntaxError) return syntaxError;
   if (!separate) return null;
 
@@ -364,10 +457,65 @@ function validateSplitRanges(value: string, separate: boolean, maxPages: number)
     seen.add(key);
     total += end - start + 1;
     if (total > maxPages) {
-      return `Those ranges add up to ${total} pages. The limit is ${maxPages} pages in total.`;
+      return {
+        code: "too_many_pages",
+        message: `Those ranges add up to ${total} pages. The limit is ${maxPages} pages in total.`,
+      };
     }
   }
   return null;
+}
+
+export function validateIncomingFilesDetailed(
+  incoming: File[],
+  current: File[],
+  tool: ToolDefinition,
+  limits: Limits,
+): { accepted: File[]; error: string | null; errorCode: ValidationErrorCode | null } {
+  const max = fileCap(tool, limits);
+  const maxBytes = limits.max_file_size_mb * 1024 * 1024;
+  const maxTotal = limits.max_total_size_mb * 1024 * 1024;
+  if (current.length >= max) {
+    return { accepted: [], error: `You can add up to ${max} files.`, errorCode: "too_many_files" };
+  }
+  const accepted: File[] = [];
+  let failure: ValidationFailure | null = null;
+  let total = current.reduce((sum, file) => sum + file.size, 0);
+  for (const file of incoming) {
+    if (!matchesAccept(file, tool.accept)) {
+      failure ??= { code: "unsupported_type", message: unsupportedFileMessage(file.name, tool) };
+      continue;
+    }
+    if (current.length + accepted.length >= max) {
+      failure ??= { code: "too_many_files", message: `You can add up to ${max} files.` };
+      break;
+    }
+    if (file.size <= 0) {
+      failure ??= { code: "empty_upload", message: `“${file.name}” is empty.` };
+      continue;
+    }
+    if (file.size > maxBytes) {
+      failure ??= {
+        code: "file_too_large",
+        message: `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`,
+      };
+      continue;
+    }
+    if (total + file.size > maxTotal) {
+      failure ??= {
+        code: "total_too_large",
+        message: `Those files add up to more than ${limits.max_total_size_mb} MB.`,
+      };
+      continue;
+    }
+    total += file.size;
+    accepted.push(file);
+  }
+  return {
+    accepted,
+    error: failure?.message ?? null,
+    errorCode: failure?.code ?? null,
+  };
 }
 
 export function validateIncomingFiles(
@@ -376,78 +524,68 @@ export function validateIncomingFiles(
   tool: ToolDefinition,
   limits: Limits,
 ): { accepted: File[]; error: string | null } {
-  const max = fileCap(tool, limits);
-  const maxBytes = limits.max_file_size_mb * 1024 * 1024;
-  const maxTotal = limits.max_total_size_mb * 1024 * 1024;
-  if (current.length >= max) {
-    return { accepted: [], error: `You can add up to ${max} files.` };
-  }
-  const accepted: File[] = [];
-  let error: string | null = null;
-  let total = current.reduce((sum, file) => sum + file.size, 0);
-  for (const file of incoming) {
-    if (!matchesAccept(file, tool.accept)) {
-      error ??= unsupportedFileMessage(file.name, tool);
-      continue;
-    }
-    if (current.length + accepted.length >= max) {
-      error ??= `You can add up to ${max} files.`;
-      break;
-    }
-    if (file.size <= 0) {
-      error ??= `“${file.name}” is empty.`;
-      continue;
-    }
-    if (file.size > maxBytes) {
-      error ??= `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`;
-      continue;
-    }
-    if (total + file.size > maxTotal) {
-      error ??= `Those files add up to more than ${limits.max_total_size_mb} MB.`;
-      continue;
-    }
-    total += file.size;
-    accepted.push(file);
-  }
+  const { accepted, error } = validateIncomingFilesDetailed(incoming, current, tool, limits);
   return { accepted, error };
 }
 
-export function validateReady(files: File[], tool: ToolDefinition, limits: Limits, options?: ToolOptions): string | null {
+export function validateReadyDetailed(
+  files: File[],
+  tool: ToolDefinition,
+  limits: Limits,
+  options?: ToolOptions,
+): ValidationFailure | null {
   if (tool.slug === "html-to-pdf" && options?.htmlSource === "url") return null;
-  if (files.length < tool.minFiles) return tool.minMessage;
+  if (files.length < tool.minFiles) {
+    return { code: files.length === 0 ? "empty_upload" : "too_few_files", message: tool.minMessage };
+  }
   if (files.length > fileCap(tool, limits)) {
-    return `You can add up to ${fileCap(tool, limits)} files.`;
+    return { code: "too_many_files", message: `You can add up to ${fileCap(tool, limits)} files.` };
   }
   const maxBytes = limits.max_file_size_mb * 1024 * 1024;
   const total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of files) {
-    if (!matchesAccept(file, tool.accept)) return unsupportedFileMessage(file.name, tool);
+    if (!matchesAccept(file, tool.accept)) {
+      return { code: "unsupported_type", message: unsupportedFileMessage(file.name, tool) };
+    }
+    if (file.size <= 0) {
+      return { code: "empty_upload", message: `“${file.name}” is empty.` };
+    }
     if (file.size > maxBytes) {
-      return `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`;
+      return {
+        code: "file_too_large",
+        message: `“${file.name}” is larger than the ${limits.max_file_size_mb} MB limit.`,
+      };
     }
   }
   if (total > limits.max_total_size_mb * 1024 * 1024) {
-    return `Those files add up to more than ${limits.max_total_size_mb} MB.`;
+    return {
+      code: "total_too_large",
+      message: `Those files add up to more than ${limits.max_total_size_mb} MB.`,
+    };
   }
   if (tool.slug === "watermark-pdf" && options?.watermarkMode === "image" && options.watermarkImage) {
-    const overlayErr = validateOverlayImage(options.watermarkImage, limits, total);
+    const overlayErr = validateOverlayImageDetailed(options.watermarkImage, limits, total);
     if (overlayErr) return overlayErr;
   }
   return null;
 }
 
-export function validateOptions(
+export function validateReady(files: File[], tool: ToolDefinition, limits: Limits, options?: ToolOptions): string | null {
+  return validateReadyDetailed(files, tool, limits, options)?.message ?? null;
+}
+
+export function validateOptionsDetailed(
   tool: ToolDefinition,
   options: ToolOptions,
   limits: Limits = defaultLimits,
-): string | null {
+): ValidationFailure | null {
   if (tool.slug === "split-pdf" && options.splitMode === "ranges") {
-    return validateSplitRanges(options.ranges, options.separate, limits.max_pages);
+    return validateSplitRangesDetailed(options.ranges, options.separate, limits.max_pages);
   }
   if (tool.slug === "split-pdf" && options.splitMode === "interval") {
     const interval = Number(options.interval);
     if (!Number.isInteger(interval) || interval < 1 || interval > limits.max_pages) {
-      return `Interval must be between 1 and ${limits.max_pages}.`;
+      return { code: "invalid_option", message: `Interval must be between 1 and ${limits.max_pages}.` };
     }
   }
   if (
@@ -458,68 +596,80 @@ export function validateOptions(
       tool.slug === "ocr-pdf") &&
     options.pageMode === "custom"
   ) {
-    return validatePageList(options.pages, limits.max_pages);
+    return validatePageListDetailed(options.pages, limits.max_pages);
   }
   if (tool.slug === "html-to-pdf" && options.htmlSource === "url") {
-    return validateHtmlUrl(options.htmlUrl);
+    const urlError = validateHtmlUrl(options.htmlUrl);
+    return urlError ? { code: "invalid_url", message: urlError } : null;
   }
   if (tool.slug === "protect-pdf") {
     if (!options.password || options.password.length > 128) {
-      return "Enter a password between 1 and 128 characters.";
+      return { code: "invalid_password", message: "Enter a password between 1 and 128 characters." };
     }
     if (options.ownerPassword.length > 128) {
-      return "The owner password must be 128 characters or fewer.";
+      return { code: "invalid_password", message: "The owner password must be 128 characters or fewer." };
     }
   }
   if (tool.slug === "unlock-pdf") {
     if (!options.unlockAuthorized) {
-      return "Confirm that you are authorized to remove the password from this PDF.";
+      return {
+        code: "authorization_required",
+        message: "Confirm that you are authorized to remove the password from this PDF.",
+      };
     }
     if (!options.password || options.password.length > 128) {
-      return "Enter the PDF password.";
+      return { code: "invalid_password", message: "Enter the PDF password." };
     }
   }
   if (tool.slug === "page-numbers") {
     const start = Number(options.startNumber);
     if (!Number.isInteger(start) || start < 1 || start > 10000) {
-      return "Starting number must be between 1 and 10000.";
+      return { code: "invalid_option", message: "Starting number must be between 1 and 10000." };
     }
     const size = Number(options.fontSize);
     if (!Number.isInteger(size) || size < 8 || size > 36) {
-      return "Font size must be between 8 and 36.";
+      return { code: "invalid_option", message: "Font size must be between 8 and 36." };
     }
   }
   if (tool.slug === "watermark-pdf") {
     const opacity = Number(options.watermarkOpacity);
     if (!Number.isFinite(opacity) || opacity < 0.05 || opacity > 1) {
-      return "Opacity must be between 5% and 100%.";
+      return { code: "invalid_option", message: "Opacity must be between 5% and 100%." };
     }
     const rot = Number(options.watermarkRotation);
     if (!Number.isInteger(rot) || rot < -90 || rot > 90) {
-      return "Rotation must be between -90 and 90 degrees.";
+      return { code: "invalid_option", message: "Rotation must be between -90 and 90 degrees." };
     }
     if (options.watermarkMode === "text") {
       const txt = options.watermarkText.trim();
       if (!txt || txt.length > 120) {
-        return "Enter watermark text between 1 and 120 characters.";
+        return { code: "invalid_option", message: "Enter watermark text between 1 and 120 characters." };
       }
       const wmSize = Number(options.watermarkFontSize);
       if (!Number.isInteger(wmSize) || wmSize < 12 || wmSize > 120) {
-        return "Font size must be between 12 and 120.";
+        return { code: "invalid_option", message: "Font size must be between 12 and 120." };
       }
     } else {
       if (!options.watermarkImage) {
-        return "Upload a PNG or JPG watermark image.";
+        return { code: "invalid_option", message: "Upload a PNG or JPG watermark image." };
       }
       const scale = Number(options.watermarkScale);
       if (!Number.isFinite(scale) || scale < 0.1 || scale > 0.9) {
-        return "Image scale must be between 10% and 90%.";
+        return { code: "invalid_option", message: "Image scale must be between 10% and 90%." };
       }
-      const overlayErr = validateOverlayImage(options.watermarkImage, limits, 0);
+      const overlayErr = validateOverlayImageDetailed(options.watermarkImage, limits, 0);
       if (overlayErr) return overlayErr;
     }
   }
   return null;
+}
+
+export function validateOptions(
+  tool: ToolDefinition,
+  options: ToolOptions,
+  limits: Limits = defaultLimits,
+): string | null {
+  return validateOptionsDetailed(tool, options, limits)?.message ?? null;
 }
 
 export function appendOptions(form: FormData, tool: ToolDefinition, options: ToolOptions): void {

@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
-import { ANALYTICS_BROWSER_GUARD_IIFE, CLARITY_PROJECT_ID, GA_MEASUREMENT_ID } from "@/lib/ga";
+import {
+  ANALYTICS_BROWSER_GUARD_IIFE,
+  ANALYTICS_HOST_GUARD_IIFE,
+  CLARITY_PROJECT_ID,
+  GA_MEASUREMENT_ID,
+} from "@/lib/ga";
 import { adsenseClient } from "@/lib/ads";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { Footer } from "@/components/layout/Footer";
@@ -64,14 +69,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html: `
-              if (${ANALYTICS_BROWSER_GUARD_IIFE}) {
+              if (${ANALYTICS_HOST_GUARD_IIFE}) {
                 window.dataLayer = window.dataLayer || [];
                 function gtag(){window.dataLayer.push(arguments);}
                 window.gtag = window.gtag || gtag;
-                var gaScript = document.createElement("script");
-                gaScript.async = true;
-                gaScript.src = "https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}";
-                document.head.appendChild(gaScript);
+                if (!document.getElementById("bestconvert-gtag-js")) {
+                  var gaScript = document.createElement("script");
+                  gaScript.id = "bestconvert-gtag-js";
+                  gaScript.async = true;
+                  gaScript.src = "https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}";
+                  document.head.appendChild(gaScript);
+                }
                 window.gtag("js", new Date());
                 window.gtag("config", "${GA_MEASUREMENT_ID}", { send_page_view: false });
               }
