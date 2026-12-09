@@ -450,7 +450,7 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
           />
         </ChoiceRow>
         {options.watermarkMode === "text" ? (
-          <div className="grid gap-4 sm:grid-cols-[1fr_7rem_5rem]">
+          <div key="wm-text-fields" className="grid gap-4 sm:grid-cols-[1fr_7rem_5rem]">
             <div>
               <label className="block text-sm font-medium text-ink" htmlFor="wm-text">
                 Watermark text
@@ -492,7 +492,7 @@ export function ToolOptionsForm({ tool, options, onChange }: ToolOptionsFormProp
             </div>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div key="wm-image-fields" className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-sm font-medium text-ink" htmlFor="wm-image">
                 Watermark image (PNG or JPG)

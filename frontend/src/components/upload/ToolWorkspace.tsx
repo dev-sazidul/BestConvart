@@ -24,12 +24,11 @@ import {
   defaultOptions,
   fileCap,
   isOverlayImageFile,
-  matchesContent,
-  needsContentCheck,
-  unsupportedFileMessage,
-  validateIncomingFiles,
-  validateOptions,
-  validateReady,
+  validateContentDetailed,
+  validateIncomingFilesDetailed,
+  validateOptionsDetailed,
+  validateOverlayImageDetailed,
+  validateReadyDetailed,
   type ToolOptions,
 } from "@/lib/files";
 import { availableTools, type ToolDefinition } from "@/lib/tools";
@@ -57,21 +56,24 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
   const [result, setResult] = useState<JobResult | null>(null);
   const submitting = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  const stateRevRef = useRef(0);
+  const watermarkCheckRef = useRef<File | null>(null);
   const maxFiles = fileCap(tool, limits);
 
   async function addFiles(incoming: File[]) {
-    if (phase === "processing") return;
-    const { accepted, error: problem } = validateIncomingFiles(
+    if (phase === "processing" || incoming.length === 0) return;
+    const { accepted, error: problem, errorCode: incomingCode } = validateIncomingFilesDetailed(
       incoming,
       items.map((item) => item.file),
       tool,
       limits,
     );
     const checked: File[] = [];
-    let contentError: string | null = null;
+    let contentFailure: { code: string; message: string } | null = null;
     for (const file of accepted) {
-      if (needsContentCheck(tool.slug) && !(await matchesContent(file, tool.slug))) {
-        contentError ??= unsupportedFileMessage(file.name, tool);
+      const contentProblem = await validateContentDetailed(file, tool);
+      if (contentProblem) {
+        contentFailure ??= contentProblem;
         continue;
       }
       checked.push(file);
@@ -81,6 +83,7 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
       ...checked.map((file) => ({ id: crypto.randomUUID(), file })),
     ];
     if (checked.length > 0) {
+      stateRevRef.current += 1;
       trackFileUpload({
         uploadId: crypto.randomUUID(),
         tool,
@@ -91,9 +94,19 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
     }
     setItems(next);
     setResult(null);
-    const message = problem ?? contentError;
-    if (message) {
-      setError(message);
+    const failure =
+      problem && incomingCode ? { code: incomingCode, message: problem } : contentFailure;
+    if (failure) {
+      const rejectedCount = Math.max(1, incoming.length - checked.length);
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: rejectedCount,
+        errorCode: failure.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(failure.message);
       setPhase(next.length ? "error" : "idle");
       return;
     }
@@ -102,6 +115,7 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
   }
 
   function remove(id: string) {
+    stateRevRef.current += 1;
     const next = items.filter((item) => item.id !== id);
     setItems(next);
     if (next.length === 0) {
@@ -114,6 +128,8 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
 
   function reset() {
     abortRef.current?.abort();
+    stateRevRef.current += 1;
+    watermarkCheckRef.current = null;
     setItems([]);
     setOptions(defaultOptions);
     setPhase("idle");
@@ -124,11 +140,26 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
 
   async function onProcess() {
     if (submitting.current || !tool.endpoint) return;
-    const fileError = validateReady(items.map((item) => item.file), tool, limits, options);
-    const optionError = validateOptions(tool, options, limits);
-    const problem = fileError ?? optionError;
-    if (problem) {
-      setError(problem);
+    const urlMode = tool.slug === "html-to-pdf" && options.htmlSource === "url";
+    const overlayBytes =
+      tool.slug === "watermark-pdf" && options.watermarkMode === "image" && options.watermarkImage
+        ? options.watermarkImage.size
+        : 0;
+    const inputFileCount = urlMode ? 0 : items.length + (overlayBytes > 0 ? 1 : 0);
+
+    const fileFailure = validateReadyDetailed(items.map((item) => item.file), tool, limits, options);
+    const optionFailure = fileFailure ? null : validateOptionsDetailed(tool, options, limits);
+    const failure = fileFailure ?? optionFailure;
+    if (failure) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:${failure.code}`,
+        tool,
+        fileCount: inputFileCount,
+        errorCode: failure.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(failure.message);
       setPhase("error");
       return;
     }
@@ -138,6 +169,14 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
       options.watermarkImage &&
       !(await isOverlayImageFile(options.watermarkImage))
     ) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:invalid_image`,
+        tool,
+        fileCount: inputFileCount,
+        errorCode: "invalid_image",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`“${options.watermarkImage.name}” needs to be a PNG or JPG image.`);
       setPhase("error");
       return;
@@ -149,17 +188,11 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
     const controller = new AbortController();
     abortRef.current = controller;
     const form = new FormData();
-    const urlMode = tool.slug === "html-to-pdf" && options.htmlSource === "url";
     if (!urlMode) {
       for (const item of items) form.append("files", item.file, item.file.name);
     }
     appendOptions(form, tool, options);
     const attemptId = crypto.randomUUID();
-    const overlayBytes =
-      tool.slug === "watermark-pdf" && options.watermarkMode === "image" && options.watermarkImage
-        ? options.watermarkImage.size
-        : 0;
-    const inputFileCount = urlMode ? 0 : items.length + (overlayBytes > 0 ? 1 : 0);
     const totalInputBytes = urlMode
       ? 0
       : items.reduce((sum, item) => sum + item.file.size, 0) + overlayBytes;
@@ -192,6 +225,7 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
         tool,
         fileCount: inputFileCount,
         errorCode: caught instanceof ApiError ? caught.code : "processing_failed",
+        failureSource: "server",
         httpStatus: caught instanceof ApiError ? caught.status : 0,
       });
       setError(caught instanceof ApiError ? caught.message : "We couldn't process that file.");
@@ -202,30 +236,75 @@ function StandardToolWorkspace({ tool }: { tool: ToolDefinition }) {
     }
   }
 
-  function changeOptions(next: ToolOptions) {
-    if (
-      tool.slug === "watermark-pdf" &&
-      next.watermarkImage &&
-      next.watermarkImage !== options.watermarkImage
-    ) {
-      trackFileUpload({
-        uploadId: crypto.randomUUID(),
+  async function verifyWatermarkOverlay(selected: File, existingBytes: number) {
+    const syncFailure = validateOverlayImageDetailed(selected, limits, existingBytes);
+    if (syncFailure) {
+      if (watermarkCheckRef.current !== selected) return;
+      watermarkCheckRef.current = null;
+      stateRevRef.current += 1;
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
         tool,
         fileCount: 1,
-        totalSizeBytes: next.watermarkImage.size,
-        uploadRole: "overlay",
+        errorCode: syncFailure.code,
+        failureSource: "client",
+        httpStatus: 0,
       });
+      setOptions((prev) => (prev.watermarkImage === selected ? { ...prev, watermarkImage: null } : prev));
+      setError(syncFailure.message);
+      setPhase("error");
+      return;
     }
+    const validMagic = await isOverlayImageFile(selected);
+    if (watermarkCheckRef.current !== selected) return;
+    if (!validMagic) {
+      watermarkCheckRef.current = null;
+      stateRevRef.current += 1;
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "invalid_image",
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setOptions((prev) => (prev.watermarkImage === selected ? { ...prev, watermarkImage: null } : prev));
+      setError(`“${selected.name}” needs to be a PNG or JPG image.`);
+      setPhase("error");
+      return;
+    }
+    trackFileUpload({
+      uploadId: crypto.randomUUID(),
+      tool,
+      fileCount: 1,
+      totalSizeBytes: selected.size,
+      uploadRole: "overlay",
+    });
+  }
+
+  function changeOptions(next: ToolOptions) {
+    stateRevRef.current += 1;
+    const newWatermarkImage =
+      tool.slug === "watermark-pdf" && next.watermarkImage !== options.watermarkImage
+        ? next.watermarkImage
+        : undefined;
     const switchingToUrl = tool.slug === "html-to-pdf" && next.htmlSource === "url";
     if (switchingToUrl) setItems([]);
     setOptions(next);
+    if (newWatermarkImage !== undefined) {
+      watermarkCheckRef.current = newWatermarkImage;
+      if (newWatermarkImage) {
+        const primaryBytes = items.reduce((sum, item) => sum + item.file.size, 0);
+        void verifyWatermarkOverlay(newWatermarkImage, primaryBytes);
+      }
+    }
     if (phase === "processing") return;
     setError(null);
     if (switchingToUrl) {
       setPhase("ready");
       return;
     }
-    setPhase(items.length ? (phase === "error" ? "error" : "ready") : "idle");
+    setPhase(items.length ? "ready" : "idle");
   }
 
   const urlMode = tool.slug === "html-to-pdf" && options.htmlSource === "url";

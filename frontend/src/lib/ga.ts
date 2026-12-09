@@ -7,6 +7,7 @@ export type ToolAnalyticsMeta = Pick<ToolDefinition, "slug" | "name" | "category
 export type UploadRole = "primary" | "overlay" | "signature";
 export type ConversionInputMode = "file" | "url";
 export type OutputKind = "single" | "zip";
+export type FailureSource = "client" | "server";
 
 type LocationLike = {
   hostname: string;
@@ -123,9 +124,24 @@ export function buildSafePageLocation(locationLike: {
 }
 
 /**
- * Inline browser guard expression shared by GA4 and Microsoft Clarity bootstrap scripts
- * in RootLayout so non-production hosts (localhost, LAN IPs) and Vite/internal asset
- * URLs never load analytics tags or record development sessions.
+ * Inline host-only browser guard used by the GA4 `gtag` bootstrap (`send_page_view: false`)
+ * so `window.gtag` is always initialized on production domains even if the initial landing
+ * URL is a 404 path and the user subsequently navigates via SPA links to a tool page.
+ */
+export const ANALYTICS_HOST_GUARD_IIFE = [
+  "(function(loc){",
+  "var h=(loc.hostname||'').toLowerCase().replace(/^\\[|\\]$/g,'');",
+  "if(!h||h==='localhost'||h==='::1'||h==='0.0.0.0'||h.indexOf('.')===-1)return false;",
+  "if(/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(h))return false;",
+  "if(/^(fe80:|fc00:|fd00:)/.test(h))return false;",
+  "if(/\\.(localhost|local|internal|test|invalid|example)$/.test(h))return false;",
+  "return true;",
+  "})(window.location)",
+].join("");
+
+/**
+ * Inline host + path browser guard shared by Microsoft Clarity so non-production hosts
+ * (localhost, LAN IPs) and Vite/internal asset URLs never record development/bot sessions.
  */
 export const ANALYTICS_BROWSER_GUARD_IIFE = [
   "(function(loc){",
@@ -157,15 +173,54 @@ export function toKilobytes(bytes: number): number {
   return Math.round(bytes / 1024);
 }
 
+const KNOWN_ERROR_CODES = new Set([
+  "empty_upload",
+  "unsupported_type",
+  "invalid_pdf",
+  "invalid_image",
+  "image_too_large",
+  "file_too_large",
+  "total_too_large",
+  "too_many_files",
+  "too_few_files",
+  "too_many_pages",
+  "invalid_range",
+  "invalid_url",
+  "invalid_password",
+  "authorization_required",
+  "invalid_option",
+  "too_many_operations",
+  "unreadable_file",
+  "encrypted_pdf",
+  "processing_failed",
+  "preview_failed",
+  "busy",
+  "not_found",
+  "network_error",
+  "converter_unavailable",
+  "rate_limited",
+  "timeout",
+]);
+
 export function sanitizeErrorCode(code: string | undefined): string {
   if (!code) return "processing_failed";
   const cleaned = code
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40);
-  return cleaned || "processing_failed";
+    .replace(/^_+|_+$/g, "");
+  if (!cleaned) return "processing_failed";
+  if (KNOWN_ERROR_CODES.has(cleaned)) return cleaned;
+  // Accept short machine-style snake_case codes from backend APIs while rejecting
+  // free-form sentences or strings with file extensions that might contain filenames.
+  if (
+    /^[a-z][a-z0-9_]{1,39}$/.test(cleaned) &&
+    cleaned.split("_").length <= 5 &&
+    !/_(pdf|docx?|xlsx?|pptx?|jpe?g|png|html?|zip)(_|$)/.test(cleaned)
+  ) {
+    return cleaned;
+  }
+  return "processing_failed";
 }
 
 export function resolveOutputKind(metaOutputKind: unknown): OutputKind {
@@ -277,15 +332,19 @@ export function trackConversionFailure(input: {
   fileCount: number;
   errorCode?: string;
   httpStatus?: number;
+  failureSource?: FailureSource;
 }): boolean {
   if (!input.attemptId) return false;
+  const status = Number.isFinite(input.httpStatus) ? Math.max(0, Math.round(input.httpStatus!)) : 0;
+  const source: FailureSource = input.failureSource ?? (status > 0 ? "server" : "server");
   return sendDeduplicatedGaEvent([`conversion_failure:${input.attemptId}`], "conversion_failure", {
     tool_slug: input.tool.slug,
     tool_name: input.tool.name,
     tool_category: input.tool.category,
     file_count: Math.max(0, Math.round(input.fileCount)),
     error_code: sanitizeErrorCode(input.errorCode),
-    http_status: Number.isFinite(input.httpStatus) ? Math.max(0, Math.round(input.httpStatus!)) : 0,
+    failure_source: source,
+    http_status: status,
   });
 }
 

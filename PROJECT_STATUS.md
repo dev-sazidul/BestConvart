@@ -1,56 +1,33 @@
 # Project status
 
-Last updated: 2026-11-04
+Last updated: 2026-12-10
 
 ## Verified
 
-- Backend: 36 pytest tests passed in the backend Docker image (LibreOffice, Ghostscript, and Playwright Chromium installed), including Word, Excel, PowerPoint, HTML, and PDF/A downloads, and the new safety tests in `tests/test_safety.py`.
-- Frontend: 19 vitest tests passed and the TypeScript check passed.
-- The Compose stack (Next.js and the converter) was built and run locally. Through Next.js: health checks, merge and download, Word to PDF, the request size limit, `/api/docs` not reachable, and the converter rejecting requests without the token.
+- Frontend: Next.js 15 App Router (`output: "standalone"`), TypeScript (`tsc --noEmit`), and full Vitest suite passing across SEO metadata, structured data, blog content, contact validation/mailer, rate limiting, AdSense policy guards, and end-to-end GA4 tracking across all 22 tools.
+- Backend: FastAPI converter service with PyMuPDF 2, pypdf, Pillow, python-docx, openpyxl, python-pptx, Tesseract OCR, LibreOffice, Ghostscript, and Playwright Chromium, covered by pytest suites (`test_api.py`, `test_convert.py`, `test_new_tools.py`, `test_ranges.py`, `test_safety.py`, `test_ssrf.py`, `test_cleanup.py`).
+- Security & Pre-Deploy Scans: Gitleaks, Trivy, Semgrep, and ClamAV verified clean.
 
-## Done
+## Completed
 
-- Original Converter interface: navigation, search, categories, tool pages, upload, options, progress, success, and error states.
-- Fourteen working tools wired to the API: merge, split, compress, rotate, PDF to JPG, JPG to PDF, PDF to Word, Word to PDF, PDF to Excel, Excel to PDF, PDF to PowerPoint, PowerPoint to PDF, HTML to PDF, and PDF to PDF/A.
-- FastAPI converter with content checks, size and page limits, per-job temporary folders, expiring downloads, and startup cleanup. It is internal: only Next.js calls it, optionally with `CONVERTER_TOKEN`.
-- Next.js public API under `/api`. It records each job in SQLite through Prisma 7, streams uploads to the converter, and streams downloads back. See docs/DATABASE.md.
-- Each conversion runs in its own process, is killed after `CONVERSION_TIMEOUT_SECONDS`, and is limited to `MAX_CONCURRENT_JOBS` at once. Page rendering stays within `MAX_IMAGE_PIXELS`, and repeated page ranges are processed once.
-- Next.js rejects requests larger than `MAX_REQUEST_MB` while they stream. Containers have memory limits.
-- Automated backend tests for valid files, invalid files, ranges, limits, downloads, and cleanup.
-- Frontend tests for the tool registry, file checks, page lists, and API errors.
-- Dockerfiles, Compose with named volumes, health checks, `.env.example`, and a GitHub Actions workflow that runs the tests and builds both images.
-- Coming soon entries for editing, OCR, repair, and security tools. They do not process files.
-- Convert PDF page at `/convert-pdf` with Convert to PDF and Convert from PDF. The header labels the landing page Home.
-- Reserved ad spaces under the header, on the home page, on content and tool pages, and above the footer. They show demo creatives until AdSense ids are set in the environment. A closable popup returns 20 seconds after it is dismissed and is not an AdSense unit.
+- **22 Working PDF & Document Tools**: Merge PDF, Split PDF, Compress PDF, Rotate PDF, PDF to JPG, JPG to PDF, PDF to Word, Word to PDF, PDF to Excel, Excel to PDF, PDF to PowerPoint, PowerPoint to PDF, HTML to PDF (file & SSRF-hardened URL mode), PDF to PDF/A, Edit PDF, Watermark PDF, Page numbers, Repair PDF, OCR PDF, Protect PDF, Unlock PDF, and Sign PDF.
+- **Editorial & Trust Content**:
+  - 10 long-form PDF workflow guides under `/blog` (`717–1,070` words each) with original `1200×630` diagrams, FAQs, and `BlogPosting` + `FAQPage` + `BreadcrumbList` JSON-LD.
+  - Audited trust and support pages (`/about`, `/contact`, `/privacy`, `/terms`, `/help`) aligned with actual file retention, analytics/advertising disclosures, and per-tool limits.
+  - Working `/contact` form backed by `/api/v1/contact` with validation, honeypot/timing anti-spam checks, SHA-256 IP rate limiting, SQLite storage, and optional SMTP notification delivery.
+- **Technical SEO**:
+  - Standardized `BestConvert` brand across all 41 indexable pages (`/` + 8 hub/trust pages + 22 tools + 10 blog posts), `1200×630` Open Graph images, self-referencing canonicals, `www.bestconvert.site` → `https://bestconvert.site` permanent redirect, `sitemap.xml` (41 URLs), and `robots.txt`.
+  - Clean `noindex` 404 responses without self-referencing canonicals or duplicate robots tags.
+- **Analytics & AdSense Readiness**:
+  - Direct `gtag.js` GA4 integration (`G-WGB9EGCRD6`) and Microsoft Clarity (`zafsgpln72`) gated to production public domains and non-internal paths, with deduplicated PII-free `page_view`, `file_upload`, `conversion_start`, `conversion_success`, `conversion_failure` (client & server), and `file_download` events across all 22 tools.
+  - Google AdSense (`ca-pub-5871594289590523`, `/ads.txt`, Auto Ads, and `<AdSlot>` units) configured without duplicate script injection and suppressed on 404/non-indexable error screens.
+- **Storage, Limits & Hardening**:
+  - Standardized limits (`25 MB` per file, `100 MB` per task, up to `20` files on multi-file/overlay tasks, `150` pages per PDF, `10 MB` remote HTML response cap) across frontend, Next.js streaming body caps, and FastAPI backend.
+  - Immediate post-job deletion of `inputs/`, `parts/`, `wm/`, `sig/`, `edit_images/`, and isolated per-job `TMPDIR` scratch folders, with ~1-hour output retention and crash-resilient periodic cleanup.
+  - Per-IP sliding-window rate limiting on `/api/v1/tools/[tool]`, `/api/v1/tools/preview`, and `/api/v1/contact`, plus HTTP security headers on both API and page routes.
 
-## Not built
+## Known Operational Requirements
 
-- OCR, editing, watermarks, page numbers, signatures, passwords, and repair
-- User accounts, history, quotas, payments, and an admin dashboard. The `Job` table and the Next.js routes are where these attach.
-- A persistent job queue. A job waits up to `QUEUE_TIMEOUT_SECONDS` for a free slot, then gets a `busy` answer.
-- Postgres and Redis. SQLite is used for now. Postgres is reserved in the `full` Compose profile. docs/DATABASE.md lists the move.
-- Object storage. Files stay on local disk, with the job store isolated so a later S3 path can replace it.
-- Hosting setup. HTTPS, rate limiting, and automatic deploys come from wherever the site is hosted. The Oracle VM scripts and Nginx proxy were removed.
-
-## Limitations
-
-- A text PDF that is already small may not shrink. The compress tool returns a valid PDF and reports that nothing was saved.
-- Low compression can downsample pages that contain images. High quality does not rasterize the page.
-- Encrypted PDFs are rejected.
-- GIF and WebP are not accepted. JPG to PDF accepts JPG and JPEG only.
-- PDF to Word, Excel, and PowerPoint keep page order and extractable content. Complex layout, exact fonts, and scanned pages are not reconstructed perfectly. PDF to Excel reads tables. Picture mode for PowerPoint is identified in the result.
-- PDF/A is checked for its marker, output intent, page count, and a Ghostscript read. It is not certified with veraPDF.
-- HTML addresses that resolve to private or local networks are rejected. Uploaded HTML cannot load other sites or local files. The address check can be bypassed by DNS rebinding, so the server should also block private ranges at the network level (README, Production).
-- Finished downloads are reloaded from `job.json` after a restart. Incomplete uploads are still removed.
-- Conversions stop after `CONVERSION_TIMEOUT_SECONDS`, plus up to 5 seconds to clean up.
-- PyMuPDF 2 is the installed rendering library. Its package also installs the dependencies it declares, including image and layout libraries. That makes the backend environment larger than a minimal PyMuPDF 1.x install.
-
-## Next step
-
-Add accounts (Better Auth with Prisma), then link `Job` rows to users and add daily limits in the `/api/v1/tools/[tool]` route. Payments come after that.
-
-## How to continue
-
-1. Run `make test`. On Windows, run the backend tests in the backend Docker image, and run `npm test` in `frontend/`.
-2. Run `make backend` and `make frontend`. `npm run dev` applies database migrations first.
-3. Read "Production" in the README before pointing a domain at the server.
+- **Container Egress Firewall (`egress_net`)**: Enforce host/cloud firewall rules (`DOCKER-USER` chain, see `docs/SECURITY.md`) to block private, loopback, link-local, and cloud metadata IP egress from the backend container alongside Python's single-resolution IP pinning.
+- **SMTP Configuration**: Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `CONTACT_FROM_EMAIL`, and `CONTACT_TO_EMAIL` in production `.env` if automatic email notifications are desired in addition to SQLite storage.
+- **EEA/UK Consent Management (CMP)**: Enable Google's GDPR/EEA consent message inside the Google AdSense Privacy & Messaging console if serving traffic from EEA, UK, or Switzerland.

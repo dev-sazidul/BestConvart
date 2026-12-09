@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { validateContactInput } from "@/lib/contact";
 import { NO_STORE, apiError } from "@/lib/converter";
 import { getDb } from "@/lib/db";
 import { sendContactEmail } from "@/lib/mailer";
+import { extractClientIpHash } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,14 +10,6 @@ export const dynamic = "force-dynamic";
 const MAX_JSON_BYTES = 32 * 1024;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 5;
-
-function clientIpHash(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const firstForwarded = forwarded?.split(",")[0]?.trim();
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  const ip = firstForwarded || realIp || "unknown";
-  return createHash("sha256").update(ip).digest("hex");
-}
 
 export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type") ?? "";
@@ -56,7 +48,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const ipHash = clientIpHash(request);
+  const ipHash = extractClientIpHash(request);
   try {
     const db = await getDb();
     const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);

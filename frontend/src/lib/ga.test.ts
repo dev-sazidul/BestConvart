@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultLimits } from "@/lib/api";
+import {
+  defaultOptions,
+  validateContentDetailed,
+  validateIncomingFilesDetailed,
+  validateOptionsDetailed,
+  validateOverlayImageDetailed,
+  validateReadyDetailed,
+} from "@/lib/files";
 import {
   ANALYTICS_BROWSER_GUARD_IIFE,
+  ANALYTICS_HOST_GUARD_IIFE,
   buildSafePageLocation,
   CLARITY_PROJECT_ID,
   GA_MEASUREMENT_ID,
@@ -17,7 +27,7 @@ import {
   trackFileUpload,
   trackPageView,
 } from "@/lib/ga";
-import { availableTools } from "@/lib/tools";
+import { availableTools, getTool } from "@/lib/tools";
 
 type FakeLocation = {
   hostname: string;
@@ -27,12 +37,12 @@ type FakeLocation = {
   href: string;
 };
 
-function evaluateInlineBrowserGuard(loc: FakeLocation): boolean {
-  const fn = new Function("window", `return ${ANALYTICS_BROWSER_GUARD_IIFE};`);
+function evaluateInlineGuard(expression: string, loc: FakeLocation): boolean {
+  const fn = new Function("window", `return ${expression};`);
   return Boolean(fn({ location: loc }));
 }
 
-describe("GA4 tracking and production host/path filters", () => {
+describe("GA4 tracking, error codes, and production host/path filters", () => {
   const originalWindow = globalThis.window;
   const originalDocument = globalThis.document;
   let gtagSpy: ReturnType<typeof vi.fn>;
@@ -152,21 +162,23 @@ describe("GA4 tracking and production host/path filters", () => {
     }
   });
 
-  it("keeps the inline RootLayout browser guard aligned with isTrackableUrl", () => {
+  it("keeps inline RootLayout host and host+path guards aligned with ga.ts", () => {
     const cases = [
-      ["https://bestconvert.site/", true],
-      ["https://bestconvert.site/merge-pdf?utm_source=google", true],
-      ["http://localhost:3000/merge-pdf", false],
-      ["http://127.0.0.1:5173/", false],
-      ["http://192.168.0.10:3000/", false],
-      ["https://bestconvert.site/@vite/client", false],
-      ["https://bestconvert.site/@react-refresh", false],
-      ["https://bestconvert.site/src/App.tsx", false],
-      ["https://bestconvert.site/api/v1/meta", false],
-      ["https://bestconvert.site/?import", false],
+      ["https://bestconvert.site/", true, true],
+      ["https://bestconvert.site/merge-pdf?utm_source=google", true, true],
+      ["http://localhost:3000/merge-pdf", false, false],
+      ["http://127.0.0.1:5173/", false, false],
+      ["http://192.168.0.10:3000/", false, false],
+      // On production host + blocked 404 path: gtag host bootstrap initializes (send_page_view: false)
+      // so later SPA navigation works, while Clarity & event dispatch remain blocked on that path.
+      ["https://bestconvert.site/@vite/client", true, false],
+      ["https://bestconvert.site/@react-refresh", true, false],
+      ["https://bestconvert.site/src/App.tsx", true, false],
+      ["https://bestconvert.site/api/v1/meta", true, false],
+      ["https://bestconvert.site/?import", true, false],
     ] as const;
 
-    for (const [rawUrl, expected] of cases) {
+    for (const [rawUrl, expectedHostOk, expectedFullOk] of cases) {
       const u = new URL(rawUrl);
       const loc: FakeLocation = {
         hostname: u.hostname,
@@ -175,8 +187,10 @@ describe("GA4 tracking and production host/path filters", () => {
         origin: u.origin,
         href: u.href,
       };
-      expect(isTrackableUrl(loc)).toBe(expected);
-      expect(evaluateInlineBrowserGuard(loc)).toBe(expected);
+      expect(isProductionTrackableHost(loc.hostname)).toBe(expectedHostOk);
+      expect(evaluateInlineGuard(ANALYTICS_HOST_GUARD_IIFE, loc)).toBe(expectedHostOk);
+      expect(isTrackableUrl(loc)).toBe(expectedFullOk);
+      expect(evaluateInlineGuard(ANALYTICS_BROWSER_GUARD_IIFE, loc)).toBe(expectedFullOk);
     }
   });
 
@@ -207,7 +221,6 @@ describe("GA4 tracking and production host/path filters", () => {
     expect(trackPageView()).toBe(true);
     expect(gtagSpy).toHaveBeenCalledTimes(1);
 
-    // Navigating back to /merge-pdf fires a fresh page_view
     installBrowserEnv("https://bestconvert.site/merge-pdf", "Merge PDF Online Free — BestConvert");
     expect(trackPageView()).toBe(true);
     expect(gtagSpy).toHaveBeenCalledTimes(1);
@@ -233,7 +246,89 @@ describe("GA4 tracking and production host/path filters", () => {
     expect(gtagSpy).not.toHaveBeenCalled();
   });
 
-  it("tracks deduplicated, PII-free funnel events across all 22 tools without key-event flags", () => {
+  it("produces structured, filename-free ValidationErrorCode values for every client validation rule", async () => {
+    const merge = getTool("merge-pdf")!;
+    const split = getTool("split-pdf")!;
+    const jpgToPdf = getTool("jpg-to-pdf")!;
+    const wordToPdf = getTool("word-to-pdf")!;
+    const htmlToPdf = getTool("html-to-pdf")!;
+    const protectPdf = getTool("protect-pdf")!;
+    const unlockPdf = getTool("unlock-pdf")!;
+    const watermarkPdf = getTool("watermark-pdf")!;
+
+    const txt = new File(["hello"], "secret-payroll.txt", { type: "text/plain" });
+    expect(validateIncomingFilesDetailed([txt], [], merge, defaultLimits).errorCode).toBe("unsupported_type");
+
+    const emptyPdf = new File([], "empty.pdf", { type: "application/pdf" });
+    expect(validateIncomingFilesDetailed([emptyPdf], [], merge, defaultLimits).errorCode).toBe("empty_upload");
+
+    const hugePdf = new File(["%PDF-1.4"], "huge-report.pdf", { type: "application/pdf" });
+    Object.defineProperty(hugePdf, "size", { value: 26 * 1024 * 1024 });
+    expect(validateIncomingFilesDetailed([hugePdf], [], merge, defaultLimits).errorCode).toBe("file_too_large");
+
+    const mediumA = new File(["%PDF-1.4"], "a.pdf", { type: "application/pdf" });
+    const mediumB = new File(["%PDF-1.4"], "b.pdf", { type: "application/pdf" });
+    Object.defineProperty(mediumA, "size", { value: 90 * 1024 * 1024 });
+    Object.defineProperty(mediumB, "size", { value: 20 * 1024 * 1024 });
+    expect(validateIncomingFilesDetailed([mediumB], [mediumA], merge, defaultLimits).errorCode).toBe(
+      "total_too_large",
+    );
+
+    const singleExisting = [new File(["%PDF-1.4"], "1.pdf", { type: "application/pdf" })];
+    expect(validateIncomingFilesDetailed(singleExisting, singleExisting, split, defaultLimits).errorCode).toBe(
+      "too_many_files",
+    );
+
+    const fakePdf = new File(["not-pdf-bytes"], "fake.pdf", { type: "application/pdf" });
+    expect((await validateContentDetailed(fakePdf, merge))?.code).toBe("invalid_pdf");
+
+    const fakeJpg = new File(["not-jpeg"], "fake.jpg", { type: "image/jpeg" });
+    expect((await validateContentDetailed(fakeJpg, jpgToPdf))?.code).toBe("invalid_image");
+
+    const fakeDocx = new File(["not-zip"], "fake.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    expect((await validateContentDetailed(fakeDocx, wordToPdf))?.code).toBe("unsupported_type");
+
+    expect(validateReadyDetailed(singleExisting, merge, defaultLimits)?.code).toBe("too_few_files");
+    expect(validateReadyDetailed([], split, defaultLimits)?.code).toBe("empty_upload");
+
+    expect(validateOptionsDetailed(split, { ...defaultOptions, splitMode: "ranges", ranges: "" })?.code).toBe(
+      "invalid_range",
+    );
+    expect(
+      validateOptionsDetailed(split, { ...defaultOptions, splitMode: "ranges", ranges: "1-160" }, defaultLimits)?.code,
+    ).toBe("too_many_pages");
+    expect(
+      validateOptionsDetailed(htmlToPdf, {
+        ...defaultOptions,
+        htmlSource: "url",
+        htmlUrl: "http://127.0.0.1:8080/private",
+      })?.code,
+    ).toBe("invalid_url");
+    expect(validateOptionsDetailed(protectPdf, { ...defaultOptions, password: "" })?.code).toBe("invalid_password");
+    expect(validateOptionsDetailed(unlockPdf, { ...defaultOptions, unlockAuthorized: false })?.code).toBe(
+      "authorization_required",
+    );
+    expect(
+      validateOptionsDetailed(unlockPdf, { ...defaultOptions, unlockAuthorized: true, password: "" })?.code,
+    ).toBe("invalid_password");
+    expect(
+      validateOptionsDetailed(watermarkPdf, { ...defaultOptions, watermarkMode: "image", watermarkImage: null })?.code,
+    ).toBe("invalid_option");
+
+    const gifOverlay = new File(["GIF89a"], "anim.gif", { type: "image/gif" });
+    expect(validateOverlayImageDetailed(gifOverlay, defaultLimits)?.code).toBe("unsupported_type");
+
+    // sanitizeErrorCode preserves structured codes and strips raw user messages containing filenames
+    expect(sanitizeErrorCode("invalid_pdf")).toBe("invalid_pdf");
+    expect(sanitizeErrorCode("file_too_large")).toBe("file_too_large");
+    expect(sanitizeErrorCode("encrypted_pdf")).toBe("encrypted_pdf");
+    expect(sanitizeErrorCode("File Too Large: confidential-payroll.pdf!")).toBe("processing_failed");
+    expect(sanitizeErrorCode("“my_tax_2026.docx” isn't a Word file.")).toBe("processing_failed");
+  });
+
+  it("tracks deduplicated, PII-free client & server funnel events across all 22 tools without key-event flags", () => {
     const tools = availableTools();
     expect(tools).toHaveLength(22);
 
@@ -241,6 +336,29 @@ describe("GA4 tracking and production host/path filters", () => {
       resetTrackingStateForTests();
       gtagSpy.mockClear();
 
+      // 1. Client-side validation failure
+      expect(
+        trackConversionFailure({
+          attemptId: `client-fail-${tool.slug}`,
+          tool,
+          fileCount: 1,
+          errorCode: "file_too_large",
+          failureSource: "client",
+          httpStatus: 0,
+        }),
+      ).toBe(true);
+      expect(
+        trackConversionFailure({
+          attemptId: `client-fail-${tool.slug}`,
+          tool,
+          fileCount: 1,
+          errorCode: "file_too_large",
+          failureSource: "client",
+          httpStatus: 0,
+        }),
+      ).toBe(false);
+
+      // 2. Valid file upload
       expect(
         trackFileUpload({
           uploadId: `up-${tool.slug}`,
@@ -250,7 +368,6 @@ describe("GA4 tracking and production host/path filters", () => {
           uploadRole: "primary",
         }),
       ).toBe(true);
-      // Duplicate upload callback with same uploadId is suppressed
       expect(
         trackFileUpload({
           uploadId: `up-${tool.slug}`,
@@ -260,6 +377,7 @@ describe("GA4 tracking and production host/path filters", () => {
         }),
       ).toBe(false);
 
+      // 3. Conversion start
       expect(
         trackConversionStart({
           attemptId: `att-${tool.slug}`,
@@ -278,6 +396,7 @@ describe("GA4 tracking and production host/path filters", () => {
         }),
       ).toBe(false);
 
+      // 4. Conversion success
       expect(
         trackConversionSuccess({
           attemptId: `att-${tool.slug}`,
@@ -288,7 +407,6 @@ describe("GA4 tracking and production host/path filters", () => {
           outputKind: resolveOutputKind(tool.slug === "pdf-to-jpg" ? "zip" : "single"),
         }),
       ).toBe(true);
-      // Duplicate by jobId or attemptId is suppressed
       expect(
         trackConversionSuccess({
           attemptId: `att-${tool.slug}-other`,
@@ -300,6 +418,7 @@ describe("GA4 tracking and production host/path filters", () => {
         }),
       ).toBe(false);
 
+      // 5. File download
       expect(
         trackFileDownload({
           jobId: `job-${tool.slug}`,
@@ -317,26 +436,51 @@ describe("GA4 tracking and production host/path filters", () => {
         }),
       ).toBe(false);
 
+      // 6. Server-side conversion failure
       expect(
         trackConversionFailure({
-          attemptId: `fail-${tool.slug}`,
+          attemptId: `server-fail-${tool.slug}`,
           tool,
           fileCount: 1,
-          errorCode: "File Too Large: confidential-payroll.pdf!",
-          httpStatus: 413,
+          errorCode: "too_many_pages",
+          failureSource: "server",
+          httpStatus: 400,
         }),
       ).toBe(true);
       expect(
         trackConversionFailure({
-          attemptId: `fail-${tool.slug}`,
+          attemptId: `server-fail-${tool.slug}`,
           tool,
           fileCount: 1,
-          errorCode: "file_too_large",
-          httpStatus: 413,
+          errorCode: "too_many_pages",
+          failureSource: "server",
+          httpStatus: 400,
         }),
       ).toBe(false);
 
-      expect(gtagSpy).toHaveBeenCalledTimes(5);
+      expect(gtagSpy).toHaveBeenCalledTimes(6);
+
+      const clientFailPayload = gtagSpy.mock.calls[0]?.[2] as Record<string, unknown>;
+      expect(clientFailPayload).toMatchObject({
+        send_to: "G-WGB9EGCRD6",
+        tool_slug: tool.slug,
+        tool_name: tool.name,
+        tool_category: tool.category,
+        error_code: "file_too_large",
+        failure_source: "client",
+        http_status: 0,
+      });
+
+      const serverFailPayload = gtagSpy.mock.calls[5]?.[2] as Record<string, unknown>;
+      expect(serverFailPayload).toMatchObject({
+        send_to: "G-WGB9EGCRD6",
+        tool_slug: tool.slug,
+        tool_name: tool.name,
+        tool_category: tool.category,
+        error_code: "too_many_pages",
+        failure_source: "server",
+        http_status: 400,
+      });
 
       for (const call of gtagSpy.mock.calls) {
         const [, eventName, payload] = call as [string, string, Record<string, unknown>];
@@ -354,8 +498,5 @@ describe("GA4 tracking and production host/path filters", () => {
         expect(payload).not.toHaveProperty("is_key_event");
       }
     }
-
-    expect(sanitizeErrorCode("file_too_large")).toBe("file_too_large");
-    expect(sanitizeErrorCode("")).toBe("processing_failed");
   });
 });

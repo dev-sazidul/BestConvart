@@ -6,8 +6,13 @@ import { useLimits } from "@/components/limits/LimitsProvider";
 import { Button } from "@/components/ui/Button";
 import { Dropzone } from "@/components/upload/Dropzone";
 import { ResultPanel } from "@/components/upload/ResultPanel";
-import { ApiError, postForm, type JobResult } from "@/lib/api";
-import { isOverlayImageFile, matchesContent, unsupportedFileMessage, validateIncomingFiles, validateOverlayImage } from "@/lib/files";
+import { ApiError, postForm, toApiError, type JobResult } from "@/lib/api";
+import {
+  isOverlayImageFile,
+  validateContentDetailed,
+  validateIncomingFilesDetailed,
+  validateOverlayImageDetailed,
+} from "@/lib/files";
 import {
   resolveOutputKind,
   trackConversionFailure,
@@ -47,10 +52,23 @@ async function fetchEditPreview(file: File, page: number, signal?: AbortSignal):
   form.append("files", file, file.name);
   form.set("page", String(page));
   form.set("include_text", "true");
-  const res = await fetch("/api/v1/tools/preview", { method: "POST", body: form, signal });
-  const body = (await res.json().catch(() => null)) as PagePreview & { error?: { message?: string } };
+  let res: Response;
+  try {
+    res = await fetch("/api/v1/tools/preview", { method: "POST", body: form, signal });
+  } catch {
+    if (signal?.aborted) throw new ApiError("aborted", "The preview request was cancelled.", 0);
+    throw toApiError(0, null);
+  }
+  const body = (await res.json().catch(() => null)) as (PagePreview & { error?: { code?: string; message?: string } }) | null;
   if (!res.ok || !body?.image) {
-    throw new Error(body?.error?.message || "We couldn't preview that PDF.");
+    if (body && typeof body === "object" && "error" in body && body.error?.message) {
+      throw toApiError(res.status, body);
+    }
+    throw new ApiError(
+      res.status === 413 ? "file_too_large" : "preview_failed",
+      "We couldn't preview that PDF.",
+      res.status,
+    );
   }
   return body;
 }
@@ -79,6 +97,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   const previewAbortRef = useRef<AbortController | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const stateRevRef = useRef(0);
 
   const revokePreviewUrls = useCallback(() => {
     for (const url of objectUrlsRef.current) {
@@ -89,37 +108,69 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   useEffect(() => () => revokePreviewUrls(), [revokePreviewUrls]);
 
-  const loadPage = useCallback(async (file: File, page: number) => {
-    previewAbortRef.current?.abort();
-    const controller = new AbortController();
-    previewAbortRef.current = controller;
-    setLoadingPreview(true);
-    setError(null);
-    try {
-      const data = await fetchEditPreview(file, page, controller.signal);
-      setPageCount(data.page_count);
-      setPreviews((prev) => ({ ...prev, [page]: data }));
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : "Could not load page preview.");
-    } finally {
-      if (previewAbortRef.current === controller) {
-        setLoadingPreview(false);
+  const loadPage = useCallback(
+    async (file: File, page: number) => {
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      setLoadingPreview(true);
+      setError(null);
+      try {
+        const data = await fetchEditPreview(file, page, controller.signal);
+        setPageCount(data.page_count);
+        setPreviews((prev) => ({ ...prev, [page]: data }));
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof ApiError && err.code === "aborted")) return;
+        const code = err instanceof ApiError ? err.code : "preview_failed";
+        const status = err instanceof ApiError ? err.status : 0;
+        trackConversionFailure({
+          attemptId: `preview:${tool.slug}:rev${stateRevRef.current}:p${page}:${code}`,
+          tool,
+          fileCount: 1,
+          errorCode: code,
+          failureSource: "server",
+          httpStatus: status,
+        });
+        setError(err instanceof Error ? err.message : "Could not load page preview.");
+      } finally {
+        if (previewAbortRef.current === controller) {
+          setLoadingPreview(false);
+        }
       }
-    }
-  }, []);
+    },
+    [tool],
+  );
 
   async function onPdfFiles(incoming: File[]) {
-    const { accepted, error: problem } = validateIncomingFiles(incoming, [], tool, limits);
+    if (incoming.length === 0) return;
+    const { accepted, error: problem, errorCode } = validateIncomingFilesDetailed(incoming, [], tool, limits);
     if (problem || accepted.length === 0) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: incoming.length,
+        errorCode: errorCode ?? "empty_upload",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(problem || tool.minMessage);
       return;
     }
     const file = accepted[0];
-    if (!(await matchesContent(file, tool.slug))) {
-      setError(unsupportedFileMessage(file.name, tool));
+    const contentFailure = await validateContentDetailed(file, tool);
+    if (contentFailure) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: contentFailure.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(contentFailure.message);
       return;
     }
+    stateRevRef.current += 1;
     revokePreviewUrls();
     trackFileUpload({
       uploadId: crypto.randomUUID(),
@@ -149,9 +200,18 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   function addTextBox() {
     if (items.length >= 200) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many edit elements (maximum 200 per task).");
       return;
     }
+    stateRevRef.current += 1;
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -173,9 +233,18 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   function addHighlightBox() {
     if (items.length >= 200) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many edit elements (maximum 200 per task).");
       return;
     }
+    stateRevRef.current += 1;
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -198,6 +267,14 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   async function onAddImage(file: File | null) {
     if (!file || !pdfFile) return;
     if (items.length >= 200) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many edit elements (maximum 200 per task).");
       return;
     }
@@ -205,16 +282,40 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     const activeFiles = [...activeIndices].map((idx) => uploadedImages[idx]).filter((f): f is File => Boolean(f));
     const maxOverlay = Math.max(0, limits.max_files - 1);
     if (activeFiles.length >= maxOverlay) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_files",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`You can upload up to ${limits.max_files} files in total (1 PDF and up to ${maxOverlay} images).`);
       return;
     }
     const existingBytes = pdfFile.size + activeFiles.reduce((sum, f) => sum + f.size, 0);
-    const overlayErr = validateOverlayImage(file, limits, existingBytes);
+    const overlayErr = validateOverlayImageDetailed(file, limits, existingBytes);
     if (overlayErr) {
-      setError(overlayErr);
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: overlayErr.code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
+      setError(overlayErr.message);
       return;
     }
     if (!(await isOverlayImageFile(file))) {
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: "invalid_image",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`“${file.name}” needs to be a PNG or JPG image.`);
       return;
     }
@@ -225,19 +326,37 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
         const img = new Image();
         img.onload = () => {
           if (img.naturalWidth * img.naturalHeight > maxPixels) {
-            reject(new Error(`“${file.name}” is too large to process.`));
+            reject(Object.assign(new Error(`“${file.name}” is too large to process.`), { code: "image_too_large" }));
             return;
           }
           resolve();
         };
-        img.onerror = () => reject(new Error(`“${file.name}” is damaged or isn't a supported image.`));
+        img.onerror = () =>
+          reject(
+            Object.assign(new Error(`“${file.name}” is damaged or isn't a supported image.`), {
+              code: "invalid_image",
+            }),
+          );
         img.src = previewUrl;
       });
     } catch (err) {
       URL.revokeObjectURL(previewUrl);
+      const code =
+        err && typeof err === "object" && "code" in err && typeof (err as { code?: unknown }).code === "string"
+          ? (err as { code: string }).code
+          : "invalid_image";
+      trackConversionFailure({
+        attemptId: crypto.randomUUID(),
+        tool,
+        fileCount: 1,
+        errorCode: code,
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(err instanceof Error ? err.message : "Unsupported image.");
       return;
     }
+    stateRevRef.current += 1;
     setError(null);
     trackFileUpload({
       uploadId: crypto.randomUUID(),
@@ -269,9 +388,18 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
 
   function replaceBlock(block: TextBlock) {
     if (items.length >= 200) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many edit elements (maximum 200 per task).");
       return;
     }
+    stateRevRef.current += 1;
     const id = crypto.randomUUID();
     setItems((prev) => [
       ...prev,
@@ -326,10 +454,26 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   async function onSubmit() {
     if (submitting || !pdfFile) return;
     if (items.length === 0) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:invalid_option`,
+        tool,
+        fileCount: 1,
+        errorCode: "invalid_option",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Add at least one edit before saving.");
       return;
     }
     if (items.length > 200) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_operations`,
+        tool,
+        fileCount: 1,
+        errorCode: "too_many_operations",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError("Too many edit elements (maximum 200 per task).");
       return;
     }
@@ -339,6 +483,14 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
       if (item.type === "image" && !indexMap.has(item.image_index)) {
         const imgFile = uploadedImages[item.image_index];
         if (!imgFile) {
+          trackConversionFailure({
+            attemptId: `client:${tool.slug}:rev${stateRevRef.current}:invalid_option`,
+            tool,
+            fileCount: 1 + activeImages.length,
+            errorCode: "invalid_option",
+            failureSource: "client",
+            httpStatus: 0,
+          });
           setError("Referenced image upload is missing.");
           return;
         }
@@ -348,14 +500,30 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
     }
     const maxOverlay = Math.max(0, limits.max_files - 1);
     if (activeImages.length > maxOverlay) {
+      trackConversionFailure({
+        attemptId: `client:${tool.slug}:rev${stateRevRef.current}:too_many_files`,
+        tool,
+        fileCount: 1 + activeImages.length,
+        errorCode: "too_many_files",
+        failureSource: "client",
+        httpStatus: 0,
+      });
       setError(`You can upload up to ${limits.max_files} files in total (1 PDF and up to ${maxOverlay} images).`);
       return;
     }
     let runningBytes = pdfFile.size;
     for (const img of activeImages) {
-      const overlayErr = validateOverlayImage(img, limits, runningBytes);
+      const overlayErr = validateOverlayImageDetailed(img, limits, runningBytes);
       if (overlayErr) {
-        setError(overlayErr);
+        trackConversionFailure({
+          attemptId: `client:${tool.slug}:rev${stateRevRef.current}:${overlayErr.code}`,
+          tool,
+          fileCount: 1 + activeImages.length,
+          errorCode: overlayErr.code,
+          failureSource: "client",
+          httpStatus: 0,
+        });
+        setError(overlayErr.message);
         return;
       }
       runningBytes += img.size;
@@ -427,6 +595,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
         tool,
         fileCount: inputFileCount,
         errorCode: err instanceof ApiError ? err.code : "processing_failed",
+        failureSource: "server",
         httpStatus: err instanceof ApiError ? err.status : 0,
       });
       setError(err instanceof ApiError ? err.message : "We couldn't save edits to that PDF.");
@@ -440,6 +609,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
   function resetAll() {
     abortRef.current?.abort();
     previewAbortRef.current?.abort();
+    stateRevRef.current += 1;
     revokePreviewUrls();
     setPdfFile(null);
     setPreviews({});
@@ -486,6 +656,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                 <input
                   ref={imageInputRef}
                   type="file"
+                  aria-label="Upload image to place on PDF"
                   className="sr-only"
                   accept="image/png,image/jpeg,.png,.jpg,.jpeg"
                   onChange={(e) => {
@@ -624,6 +795,7 @@ export function EditPdfWorkspace({ tool }: { tool: ToolDefinition }) {
                 <button
                   type="button"
                   onClick={() => {
+                    stateRevRef.current += 1;
                     setItems((prev) => prev.filter((it) => it.id !== selectedItem.id));
                     setSelectedId(null);
                   }}
