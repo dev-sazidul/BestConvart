@@ -1,10 +1,16 @@
 # Builds Converter Docker images (backend + frontend) and deploys over SSH to VPS.
+# Frontend-only pushes skip backend image build/transfer and reuse the running backend on VPS.
 name: CI/CD
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_deploy:
+        description: "Force full rebuild and deployment of both backend and frontend"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,7 +23,7 @@ jobs:
   deploy:
     name: Build & Deploy to VPS
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     concurrency:
       group: production-converter
       cancel-in-progress: false
@@ -43,36 +49,8 @@ jobs:
           exit "$missing"
 
       - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Build backend image
-        uses: docker/build-push-action@v5
         with:
-          context: backend
-          load: true
-          provenance: false
-          tags: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v5
-        with:
-          context: frontend
-          load: true
-          provenance: false
-          tags: ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
-          build-args: |
-            SITE_URL=${{ vars.SITE_URL || 'https://bestconvert.site' }}
-            NEXT_PUBLIC_ADSENSE_CLIENT=${{ vars.NEXT_PUBLIC_ADSENSE_CLIENT || '' }}
-            NEXT_PUBLIC_ADSENSE_SLOT_HEADER=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_HEADER || '' }}
-            NEXT_PUBLIC_ADSENSE_SLOT_HOME=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_HOME || '' }}
-            NEXT_PUBLIC_ADSENSE_SLOT_CONTENT=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_CONTENT || '' }}
-            NEXT_PUBLIC_ADSENSE_SLOT_TOOL=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_TOOL || '' }}
-            NEXT_PUBLIC_ADSENSE_SLOT_FOOTER=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_FOOTER || '' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          fetch-depth: 0
 
       - name: Set up SSH
         env:
@@ -95,6 +73,7 @@ jobs:
             IdentitiesOnly yes
             StrictHostKeyChecking yes
             ServerAliveInterval 30
+            ServerAliveCountMax 20
           EOF
           ssh vps true
 
@@ -105,28 +84,154 @@ jobs:
           echo "Disk before cleanup:"
           df -h /
           docker system df || true
-          # Running containers keep their images. This only removes unused ones
-          # left behind by earlier deploys, including a failed image load.
+          # Running containers keep their images. Running cleanup before scope
+          # detection guarantees pruned unused images are never assumed present.
           docker image prune -af
           docker builder prune -af || true
           echo "Disk after cleanup:"
           df -h /
           EOF
 
-      - name: Copy docker-compose and images to VPS
+      - name: Detect deployment scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FULL_DEPLOY: ${{ inputs.full_deploy }}
         run: |
-          ssh vps "mkdir -p $(printf '%q' "$DEPLOY_PATH")"
+          set -euo pipefail
+          build_backend="false"
+          build_frontend="false"
+          compose_changed="false"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "${FULL_DEPLOY:-true}" = "true" ]; then
+            echo "Manual full deployment requested via workflow_dispatch."
+            build_backend="true"
+            build_frontend="true"
+          else
+            base_sha="${BEFORE_SHA:-}"
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              base_sha="$(git rev-parse HEAD~1)"
+            fi
+
+            if [ -z "$base_sha" ] || [ "$base_sha" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base_sha^{commit}" 2>/dev/null; then
+              echo "No valid base commit ($base_sha); defaulting to full deployment."
+              build_backend="true"
+              build_frontend="true"
+            else
+              changed_files="$(git diff --name-only "$base_sha" "$GITHUB_SHA")"
+              echo "Changed files between $base_sha and $GITHUB_SHA:"
+              echo "$changed_files"
+
+              if echo "$changed_files" | grep -qE '^backend/'; then
+                build_backend="true"
+              fi
+              if echo "$changed_files" | grep -qE '^frontend/'; then
+                build_frontend="true"
+              fi
+              if echo "$changed_files" | grep -qE '^docker-compose\.yml$'; then
+                compose_changed="true"
+              fi
+            fi
+          fi
+
+          # Safety fallback: after VPS cleanup, verify any reused image exists on VPS.
+          if [ "$build_backend" = "false" ]; then
+            if ! ssh vps "docker image inspect ${BACKEND_IMAGE}:local >/dev/null 2>&1 || docker image inspect ${BACKEND_IMAGE}:latest >/dev/null 2>&1"; then
+              echo "Existing ${BACKEND_IMAGE} image not found on VPS; enabling backend build."
+              build_backend="true"
+            fi
+          fi
+          if [ "$build_frontend" = "false" ]; then
+            if ! ssh vps "docker image inspect ${FRONTEND_IMAGE}:local >/dev/null 2>&1 || docker image inspect ${FRONTEND_IMAGE}:latest >/dev/null 2>&1"; then
+              echo "Existing ${FRONTEND_IMAGE} image not found on VPS; enabling frontend build."
+              build_frontend="true"
+            fi
+          fi
+
+          echo "Deployment scope -> build_backend=$build_backend, build_frontend=$build_frontend, compose_changed=$compose_changed"
+          echo "build_backend=$build_backend" >> "$GITHUB_OUTPUT"
+          echo "build_frontend=$build_frontend" >> "$GITHUB_OUTPUT"
+          echo "compose_changed=$compose_changed" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.scope.outputs.build_backend == 'true' || steps.scope.outputs.build_frontend == 'true'
+
+      - name: Build backend image
+        if: steps.scope.outputs.build_backend == 'true'
+        uses: docker/build-push-action@v5
+        with:
+          context: backend
+          load: true
+          provenance: false
+          tags: ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build frontend image
+        if: steps.scope.outputs.build_frontend == 'true'
+        uses: docker/build-push-action@v5
+        with:
+          context: frontend
+          load: true
+          provenance: false
+          tags: ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL || 'https://bestconvert.site' }}
+            NEXT_PUBLIC_ADSENSE_CLIENT=${{ vars.NEXT_PUBLIC_ADSENSE_CLIENT || '' }}
+            NEXT_PUBLIC_ADSENSE_SLOT_HEADER=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_HEADER || '' }}
+            NEXT_PUBLIC_ADSENSE_SLOT_HOME=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_HOME || '' }}
+            NEXT_PUBLIC_ADSENSE_SLOT_CONTENT=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_CONTENT || '' }}
+            NEXT_PUBLIC_ADSENSE_SLOT_TOOL=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_TOOL || '' }}
+            NEXT_PUBLIC_ADSENSE_SLOT_FOOTER=${{ vars.NEXT_PUBLIC_ADSENSE_SLOT_FOOTER || '' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Copy docker-compose and images to VPS
+        env:
+          BUILD_BACKEND: ${{ steps.scope.outputs.build_backend }}
+          BUILD_FRONTEND: ${{ steps.scope.outputs.build_frontend }}
+        run: |
+          set -euo pipefail
+          ssh vps "mkdir -p $(printf '%q' "$DEPLOY_PATH") && if [ -f $(printf '%q' "$DEPLOY_PATH/docker-compose.yml") ]; then cp -f $(printf '%q' "$DEPLOY_PATH/docker-compose.yml") $(printf '%q' "$DEPLOY_PATH/docker-compose.yml.bak"); fi"
           scp docker-compose.yml "vps:$DEPLOY_PATH/docker-compose.yml"
-          echo "Sending backend image..."
-          docker save "$BACKEND_IMAGE:$GITHUB_SHA" | gzip | ssh vps 'gunzip | docker load'
-          echo "Sending frontend image..."
-          docker save "$FRONTEND_IMAGE:$GITHUB_SHA" | gzip | ssh vps 'gunzip | docker load'
+
+          if command -v pigz >/dev/null 2>&1; then
+            compress_cmd=(pigz -1)
+          else
+            compress_cmd=(gzip -1)
+          fi
+          echo "Using image stream compressor: ${compress_cmd[*]}"
+
+          if [ "$BUILD_BACKEND" = "true" ]; then
+            echo "Sending backend image..."
+            docker save "$BACKEND_IMAGE:$GITHUB_SHA" | "${compress_cmd[@]}" | ssh vps 'if command -v pigz >/dev/null 2>&1; then pigz -dc; else gunzip; fi | docker load'
+          else
+            echo "Skipping backend image transfer (reusing existing backend image on VPS)."
+          fi
+
+          if [ "$BUILD_FRONTEND" = "true" ]; then
+            echo "Sending frontend image..."
+            docker save "$FRONTEND_IMAGE:$GITHUB_SHA" | "${compress_cmd[@]}" | ssh vps 'if command -v pigz >/dev/null 2>&1; then pigz -dc; else gunzip; fi | docker load'
+          else
+            echo "Skipping frontend image transfer (reusing existing frontend image on VPS)."
+          fi
 
       - name: Start Converter release
+        env:
+          BUILD_BACKEND: ${{ steps.scope.outputs.build_backend }}
+          BUILD_FRONTEND: ${{ steps.scope.outputs.build_frontend }}
+          COMPOSE_CHANGED: ${{ steps.scope.outputs.compose_changed }}
         run: |
-          ssh vps "bash -s -- $(printf '%q ' "$DEPLOY_PATH" "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$GITHUB_SHA")" <<'EOF'
+          ssh vps "bash -s -- $(printf '%q ' "$DEPLOY_PATH" "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$GITHUB_SHA" "$BUILD_BACKEND" "$BUILD_FRONTEND" "$COMPOSE_CHANGED")" <<'EOF'
           set -euo pipefail
-          deploy_path=$1 backend_image=$2 frontend_image=$3 release=$4
+          deploy_path=$1
+          backend_image=$2
+          frontend_image=$3
+          release=$4
+          build_backend=$5
+          build_frontend=$6
+          compose_changed=$7
           cd "$deploy_path"
 
           if [ ! -f .env ]; then
@@ -134,31 +239,140 @@ jobs:
             exit 1
           fi
 
-          # Tag incoming release images
-          docker tag "$backend_image:$release" "$backend_image:latest"
-          docker tag "$backend_image:$release" "$backend_image:local"
-          docker tag "$frontend_image:$release" "$frontend_image:latest"
-          docker tag "$frontend_image:$release" "$frontend_image:local"
-          docker image rm "$backend_image:$release" "$frontend_image:$release" >/dev/null 2>&1 || true
+          active_tag="$(grep -E '^IMAGE_TAG=' .env | tail -n 1 | cut -d= -f2- | tr -d '"\r' | xargs || true)"
+          active_tag="${active_tag:-local}"
 
-          # Start services
-          docker compose up -d --remove-orphans
+          resolve_image_id() {
+            local img=$1
+            docker image inspect -f '{{.Id}}' "$img:$active_tag" 2>/dev/null \
+              || docker image inspect -f '{{.Id}}' "$img:local" 2>/dev/null \
+              || docker image inspect -f '{{.Id}}' "$img:latest" 2>/dev/null \
+              || true
+          }
 
-          echo "Waiting for frontend service to become healthy..."
-          timeout=180
-          elapsed=0
-          while [ $elapsed -lt $timeout ]; do
-            if docker compose ps frontend | grep -q "Up"; then
-              echo "Converter is up and running!"
-              docker image prune -f >/dev/null 2>&1 || true
-              exit 0
+          prev_backend_id="$(resolve_image_id "$backend_image")"
+          prev_frontend_id="$(resolve_image_id "$frontend_image")"
+
+          rollback() {
+            echo "::warning::Release failed; attempting rollback..."
+            if [ -f docker-compose.yml.bak ]; then
+              cp -f docker-compose.yml.bak docker-compose.yml || true
             fi
-            sleep 5
-            elapsed=$((elapsed + 5))
-          done
+            if [ "$build_backend" = "true" ] && [ -n "$prev_backend_id" ]; then
+              docker tag "$prev_backend_id" "$backend_image:latest" || true
+              docker tag "$prev_backend_id" "$backend_image:local" || true
+              if [ "$active_tag" != "local" ] && [ "$active_tag" != "latest" ]; then
+                docker tag "$prev_backend_id" "$backend_image:$active_tag" || true
+              fi
+            fi
+            if [ "$build_frontend" = "true" ] && [ -n "$prev_frontend_id" ]; then
+              docker tag "$prev_frontend_id" "$frontend_image:latest" || true
+              docker tag "$prev_frontend_id" "$frontend_image:local" || true
+              if [ "$active_tag" != "local" ] && [ "$active_tag" != "latest" ]; then
+                docker tag "$prev_frontend_id" "$frontend_image:$active_tag" || true
+              fi
+            fi
+            if [ "$build_backend" = "false" ] && [ "$build_frontend" = "true" ]; then
+              docker compose up -d --no-deps --no-build frontend || true
+            elif [ "$build_backend" = "true" ] && [ "$build_frontend" = "false" ]; then
+              docker compose up -d --no-deps --no-build backend || true
+            else
+              docker compose up -d --no-build --remove-orphans || true
+            fi
+          }
 
-          echo "::error::Converter did not start within $timeout seconds. Logs:"
-          docker compose logs --tail 50
-          exit 1
+          if [ "$build_backend" = "true" ]; then
+            docker tag "$backend_image:$release" "$backend_image:latest"
+            docker tag "$backend_image:$release" "$backend_image:local"
+            if [ "$active_tag" != "local" ] && [ "$active_tag" != "latest" ]; then
+              docker tag "$backend_image:$release" "$backend_image:$active_tag"
+            fi
+            docker image rm "$backend_image:$release" >/dev/null 2>&1 || true
+          fi
+
+          if [ "$build_frontend" = "true" ]; then
+            docker tag "$frontend_image:$release" "$frontend_image:latest"
+            docker tag "$frontend_image:$release" "$frontend_image:local"
+            if [ "$active_tag" != "local" ] && [ "$active_tag" != "latest" ]; then
+              docker tag "$frontend_image:$release" "$frontend_image:$active_tag"
+            fi
+            docker image rm "$frontend_image:$release" >/dev/null 2>&1 || true
+          fi
+
+          deploy_services() {
+            # Start/recreate only the affected service(s) so frontend-only deploys
+            # never remove or recreate the running backend container.
+            if [ "$build_backend" = "false" ] && [ "$build_frontend" = "true" ]; then
+              if ! docker compose ps --status running --services | grep -qx "backend"; then
+                echo "Backend container is not running; starting backend with existing image first..."
+                docker compose up -d --no-deps --no-build backend
+              fi
+              echo "Deploying frontend only (--no-deps) without recreating backend..."
+              docker compose up -d --no-deps --no-build frontend
+            elif [ "$build_backend" = "true" ] && [ "$build_frontend" = "false" ]; then
+              echo "Deploying backend only (--no-deps) without recreating frontend..."
+              docker compose up -d --no-deps --no-build backend
+            elif [ "$build_backend" = "true" ] && [ "$build_frontend" = "true" ]; then
+              echo "Deploying full stack (backend + frontend)..."
+              docker compose up -d --no-build --remove-orphans
+            elif [ "$compose_changed" = "true" ]; then
+              echo "Applying docker-compose.yml changes using existing images..."
+              docker compose up -d --no-build --remove-orphans
+            else
+              echo "No backend, frontend, or docker-compose.yml changes detected; verifying running services."
+            fi
+          }
+
+          if ! deploy_services; then
+            rollback
+            exit 1
+          fi
+
+          wait_for_service() {
+            local svc=$1
+            local timeout=180
+            local elapsed=0
+            echo "Waiting for $svc service to become healthy..."
+            while [ $elapsed -lt $timeout ]; do
+              local status
+              status="$(docker compose ps "$svc" 2>/dev/null || true)"
+              if echo "$status" | grep -q "(healthy)"; then
+                echo "$svc is healthy!"
+                return 0
+              fi
+              if echo "$status" | grep -q "Up" && ! echo "$status" | grep -qE '\(health: starting\)|\(unhealthy\)'; then
+                echo "$svc is up and running!"
+                return 0
+              fi
+              sleep 5
+              elapsed=$((elapsed + 5))
+            done
+            echo "::error::$svc did not become healthy within $timeout seconds. Logs:"
+            docker compose logs --tail 50 "$svc" || true
+            return 1
+          }
+
+          if ! wait_for_service backend; then
+            rollback
+            exit 1
+          fi
+
+          if [ "$build_backend" = "true" ] && [ "$build_frontend" = "false" ]; then
+            if ! docker compose ps --status running --services | grep -qx "frontend"; then
+              echo "Frontend container is not running; starting frontend with existing image..."
+              if ! docker compose up -d --no-deps --no-build frontend; then
+                rollback
+                exit 1
+              fi
+            fi
+          fi
+
+          if ! wait_for_service frontend; then
+            rollback
+            exit 1
+          fi
+
+          rm -f docker-compose.yml.bak
+          docker image prune -f >/dev/null 2>&1 || true
+          echo "Converter deployment completed successfully!"
           EOF
-
