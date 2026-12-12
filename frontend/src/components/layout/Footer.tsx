@@ -1,5 +1,6 @@
 import { Link } from "@/components/ui/Link";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { PrivacySettingsButton } from "@/components/ads/PrivacySettingsButton";
 import { EcosystemTools } from "@/components/layout/EcosystemTools";
 import { availableTools } from "@/lib/tools";
 import { container, focusRing } from "@/lib/utils";
@@ -54,6 +55,7 @@ export function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             <li><FooterLink to="/privacy">Privacy Policy</FooterLink></li>
             <li><FooterLink to="/terms">Terms of Service</FooterLink></li>
+            <PrivacySettingsButton variant="footer" />
             <li className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Sister Tools</li>
             <li>
               <a

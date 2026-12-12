@@ -1,6 +1,7 @@
 "use client";
 
 import { AdSlot } from "@/components/ads/AdSlot";
+import { PrivacySettingsButton } from "@/components/ads/PrivacySettingsButton";
 import { useLimits } from "@/components/limits/LimitsProvider";
 import { Link } from "@/components/ui/Link";
 import { container, focusRing } from "@/lib/utils";
@@ -132,6 +133,10 @@ export function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-ink">6. Your choices and controls</h2>
           <ul className="list-disc space-y-2 pl-5">
+            <li>
+              <strong className="font-semibold text-ink">Consent &amp; privacy messaging (applicable regions):</strong> Where Google AdSense Privacy &amp; Messaging consent prompts are active for your region (such as the EEA, UK, Switzerland, or applicable US states), you can review or update your advertising and cookie preferences at any time using Google&apos;s privacy link or the site&apos;s consent settings control when shown.{" "}
+              <PrivacySettingsButton variant="inline" />
+            </li>
             <li>
               <strong className="font-semibold text-ink">Browser cookie controls:</strong> You can block, restrict, or clear cookies at any time in your browser settings. Core PDF uploads and downloads continue to work when third-party or analytics cookies are blocked.
             </li>
