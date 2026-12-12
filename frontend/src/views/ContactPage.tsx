@@ -106,7 +106,14 @@ export function ContactPage() {
             Contact BestConvert
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-muted">
-            Questions about a PDF tool, bug reports, privacy inquiries, or feedback? Use the form below—the official way to contact BestConvert on <span className="font-medium text-ink">bestconvert.site</span>.
+            Questions about a PDF tool, bug reports, privacy inquiries, or feedback? Use the form below or email us directly at{" "}
+            <a
+              href="mailto:contact@bestconvert.site"
+              className={`font-medium text-primary hover:underline ${focusRing} rounded-sm`}
+            >
+              contact@bestconvert.site
+            </a>
+            .
           </p>
         </header>
 
@@ -260,6 +267,22 @@ export function ContactPage() {
           </section>
 
           <aside className="space-y-4">
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Direct Email</span>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Prefer email? Reach the BestConvert team directly at:
+              </p>
+              <a
+                href="mailto:contact@bestconvert.site"
+                className={`mt-2 inline-flex break-all text-sm font-semibold text-primary hover:underline ${focusRing} rounded-sm`}
+              >
+                contact@bestconvert.site
+              </a>
+            </div>
+
             <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                 <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />

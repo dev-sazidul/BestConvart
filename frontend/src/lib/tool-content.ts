@@ -615,30 +615,83 @@ export const toolContent: Record<string, ToolCopy> = {
   },
   "edit-pdf": {
     heading: "Edit PDF online",
+    howItWorksHeading: "What you can edit in a PDF",
     intro:
-      "Preview your PDF pages, add new text, images, and highlight boxes, or replace selectable text blocks directly on the page before downloading.",
-    steps: [
-      "Upload one PDF to load a page preview.",
-      "Add text, images, or highlights, or click a selectable text line to replace its wording.",
-      "Review your changes and save the edited PDF.",
+      "Use BestConvert's free Edit PDF tool to preview pages in your browser and make targeted updates without desktop software. You can add text boxes, insert PNG or JPG images, place semi-transparent highlights, and replace selectable text lines on any page before downloading the updated file.",
+    extraIntro: [
+      "After upload, the server renders a page preview and maps selectable text blocks so you can position edits visually. Added text, highlights, and images layer onto the page without reflowing surrounding paragraphs, while in-place text replacements mask the original line with a white patch and insert your new wording.",
     ],
+    stepsHeading: "How to edit a PDF step by step",
+    steps: [
+      "Upload one PDF file (up to 25 MB and 150 pages) to load the page preview.",
+      "Use Previous page and Next page to move to the page you want to change.",
+      "Click Add Text, Add Highlight, or Add Image (PNG or JPG), or toggle Edit existing text and click a detected line to replace its wording.",
+      "Drag elements on the page to reposition them, adjust font size (6–72 pt), color, Width, or Height sliders, or click Remove to delete an item.",
+      "Click Save edited PDF and download the updated document.",
+    ],
+    useCasesHeading: "Practical ways to use Edit PDF",
+    useCases: [
+      "Fixing typos on invoices and reports: Toggle Edit existing text to correct a client name, date, or reference number without rebuilding the source file.",
+      "Filling flat, non-interactive forms: Place aligned text boxes on blank application lines or date fields when a PDF lacks fillable form fields.",
+      "Adding logos, stamps, or diagrams: Insert PNG or JPG graphics onto proposals or certificates—EXIF smartphone orientation is corrected automatically.",
+      "Reviewing contracts and study notes: Place yellow highlight boxes over key clauses or figures alongside short margin notes before sharing.",
+    ],
+    tipsHeading: "Helpful tips and common problems",
+    tips: [
+      "If Edit existing text finds no selectable text, the page is a flat scan or outlined artwork. Run [OCR PDF](/ocr-pdf) first to create a text layer, or use Add Text to annotate on top of the scan.",
+      "Keep replacement wording close in length to the original line. Because text replacement patches a fixed rectangle rather than reflowing paragraphs, widen the box with the Width slider if longer wording feels tight.",
+      "For multi-paragraph rewrites or custom brand fonts, convert with [PDF to Word](/pdf-to-word), edit in your word processor, and export back via [Word to PDF](/word-to-pdf).",
+      "For handwritten signatures or repeated stamps across every page, [Sign PDF](/sign-pdf), [Watermark PDF](/watermark-pdf), and [Page numbers](/page-numbers) are faster than placing elements one by one.",
+    ],
+    limitsHeading: "Editing limits, compatibility, and file handling",
     limits:
-      "Edit PDF accepts 1 PDF (up to 25 MB and 150 pages) plus up to 19 PNG/JPG overlay images (up to 20 files and 100 MB in total, 25 MB and 40 megapixels per image, up to 200 edit elements). Existing text can only be replaced where the PDF contains selectable text; scanned pages require OCR first.",
+      "Edit PDF accepts 1 PDF (up to 25 MB and 150 pages) plus up to 19 PNG or JPG images, capped at 20 files and 100 MB in total. Each image can be up to 25 MB and 40 megapixels, and each task supports up to 200 edit elements (up to 2,000 characters per text box).",
+    detailsParagraphs: [
+      "Password-protected PDFs must be unlocked first with [Unlock PDF](/unlock-pdf), and damaged files can be tested with [Repair PDF](/repair-pdf). Replacement text renders in Helvetica on a white patch, which works best on light backgrounds. Uploaded files and overlay images are deleted immediately after processing, and the edited download expires after about 1 hour.",
+    ],
+    faqsHeading: "Frequently asked questions",
     faqs: [
       {
         question: "Can I edit existing text in any PDF?",
-        answer: "Selectable text lines can be replaced in place. Scanned PDFs or text converted to outlines cannot be edited as text without running OCR first.",
+        answer:
+          "Selectable text lines in digital PDFs can be replaced using Edit existing text. Scanned pages or outlined text require OCR PDF first, or you can layer new text boxes over the page.",
       },
       {
-        question: "Can I move, resize, and remove elements I add?",
-        answer: "Yes. Every text box, image, or highlight you add can be dragged, resized, and deleted before saving.",
+        question: "How does replacing text affect fonts and layout?",
+        answer:
+          "Text replacement masks the selected text box with a white patch and inserts your wording in Helvetica without reflowing surrounding paragraphs.",
       },
       {
-        question: "Will the original layout stay intact?",
-        answer: "Added elements are layered onto the page without reflowing surrounding paragraphs.",
+        question: "What image formats and limits apply to Add Image?",
+        answer:
+          "You can insert up to 19 PNG or JPG images per task (up to 25 MB and 40 megapixels each, within the 100 MB task limit). Smartphone photo rotation is corrected automatically.",
+      },
+      {
+        question: "Can I move, resize, and remove edits across multiple pages?",
+        answer:
+          "Yes. Switch pages in the toolbar, drag any text box, highlight, or image into position, adjust Width and Height sliders, and remove items before saving.",
+      },
+      {
+        question: "Why won't my password-protected PDF load?",
+        answer:
+          "Encrypted PDFs block preview rendering and edits. If you know the password and are authorized to edit the file, unlock it first with Unlock PDF.",
+      },
+      {
+        question: "When should I edit here vs. converting to Word?",
+        answer:
+          "Use Edit PDF for quick fixes, flat forms, highlights, and logos. For heavy page rewrites or custom fonts, convert with PDF to Word first.",
+      },
+      {
+        question: "Are my PDF and added images deleted after saving?",
+        answer:
+          "Yes. Uploaded PDFs and overlay images are deleted as soon as the edited file is built, and the download link expires automatically after about 1 hour.",
       },
     ],
-    related: ["sign-pdf", "watermark-pdf", "ocr-pdf"],
+    guideLink: {
+      to: "/blog/convert-word-to-pdf-without-formatting-issues",
+      label: "Read the Word to PDF Formatting Guide",
+    },
+    related: ["sign-pdf", "watermark-pdf", "ocr-pdf", "page-numbers", "pdf-to-word", "unlock-pdf"],
   },
   "watermark-pdf": {
     heading: "Watermark PDF online",
