@@ -65,7 +65,8 @@ export const tools: ToolDefinition[] = [
     slug: "split-pdf",
     name: "Split PDF",
     description: "Extract page ranges or save each page as its own PDF.",
-    summary: "Pull out the pages you need, split every page, or break the file into equal parts.",
+    summary:
+      "Split PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, pick page ranges, every page, or a fixed interval, and download your PDF or ZIP.",
     category: "organize",
     status: "available",
     icon: "scissors",
@@ -113,7 +114,8 @@ export const tools: ToolDefinition[] = [
     slug: "rotate-pdf",
     name: "Rotate PDF",
     description: "Turn pages clockwise by 90, 180, or 270 degrees.",
-    summary: "Rotate every page, or only the pages you list. The rest of the document stays as it is.",
+    summary:
+      "Rotate PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload 1 to 20 PDFs, pick 90, 180, or 270 degrees clockwise for all or selected pages, and download.",
     category: "organize",
     status: "available",
     icon: "rotate",
@@ -182,7 +184,8 @@ export const tools: ToolDefinition[] = [
     slug: "pdf-to-word",
     name: "PDF to Word",
     description: "Turn a PDF into an editable Word document.",
-    summary: "Copy text, tables, and images into a Word document. Complex layouts may not match the PDF exactly.",
+    summary:
+      "Convert PDF to Word online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF with selectable text, click Convert to Word, and download your DOCX.",
     category: "convert",
     status: "available",
     icon: "fileText",
@@ -205,7 +208,8 @@ export const tools: ToolDefinition[] = [
     slug: "word-to-pdf",
     name: "Word to PDF",
     description: "Convert a Word document into a PDF.",
-    summary: "Save a .doc or .docx file as a PDF. Fonts that are not installed on the server are substituted.",
+    summary:
+      "Convert Word to PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload a .doc or .docx file, click Convert to PDF, and download your PDF.",
     category: "convert",
     status: "available",
     icon: "fileText",
@@ -228,7 +232,8 @@ export const tools: ToolDefinition[] = [
     slug: "pdf-to-excel",
     name: "PDF to Excel",
     description: "Pull tables out of a PDF into a spreadsheet.",
-    summary: "Extract tables into separate sheets. If a page has no table, selectable text is listed in rows. Scanned pages without text cannot be converted.",
+    summary:
+      "Convert PDF to Excel online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF with tables or selectable text, click Convert to Excel, and download your XLSX.",
     category: "convert",
     status: "available",
     icon: "spreadsheet",
@@ -251,7 +256,8 @@ export const tools: ToolDefinition[] = [
     slug: "excel-to-pdf",
     name: "Excel to PDF",
     description: "Save a spreadsheet as a PDF.",
-    summary: "Convert an .xls or .xlsx workbook to a PDF. Fonts that are not installed on the server are substituted.",
+    summary:
+      "Convert Excel to PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload an .xls or .xlsx workbook, click Convert to PDF, and download your PDF.",
     category: "convert",
     status: "available",
     icon: "spreadsheet",
@@ -274,7 +280,8 @@ export const tools: ToolDefinition[] = [
     slug: "pdf-to-powerpoint",
     name: "PDF to PowerPoint",
     description: "Turn PDF pages into slides.",
-    summary: "Editable mode places selectable text on each slide. Picture mode keeps the original layout as an image. Complex layouts may not match the PDF exactly.",
+    summary:
+      "Convert PDF to PowerPoint online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, choose Editable or Picture slides, and download your PPTX.",
     category: "convert",
     status: "available",
     icon: "monitor",
@@ -297,7 +304,8 @@ export const tools: ToolDefinition[] = [
     slug: "powerpoint-to-pdf",
     name: "PowerPoint to PDF",
     description: "Save a slide deck as a PDF.",
-    summary: "Convert a .ppt or .pptx deck to a PDF. Fonts that are not installed on the server are substituted.",
+    summary:
+      "Convert PowerPoint to PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload a .ppt or .pptx deck, click Convert to PDF, and download your PDF.",
     category: "convert",
     status: "available",
     icon: "monitor",
@@ -320,7 +328,8 @@ export const tools: ToolDefinition[] = [
     slug: "html-to-pdf",
     name: "HTML to PDF",
     description: "Save an HTML file or a public web page as a PDF.",
-    summary: "Upload an HTML file or enter a public web address. Private and local addresses are blocked, and uploaded HTML is rendered without scripts or network access.",
+    summary:
+      "Convert HTML to PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload an HTML file or enter a public web URL, pick A4 or Letter, and download your PDF.",
     category: "convert",
     status: "available",
     icon: "globe",
@@ -343,7 +352,8 @@ export const tools: ToolDefinition[] = [
     slug: "pdf-to-pdfa",
     name: "PDF to PDF/A",
     description: "Save a PDF in the PDF/A archive format.",
-    summary: "Convert a PDF to PDF/A-1b, PDF/A-2b, or PDF/A-3b. The result is checked for a PDF/A marker, an output intent, and a readable structure. This is not a full ISO certification.",
+    summary:
+      "Convert PDF to PDF/A online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, choose PDF/A-1b, 2b, or 3b, and download after archive marker checks pass.",
     category: "convert",
     status: "available",
     icon: "fileCheck",
@@ -366,7 +376,8 @@ export const tools: ToolDefinition[] = [
     slug: "edit-pdf",
     name: "Edit PDF",
     description: "Add text, images, highlights, and update selectable text.",
-    summary: "Preview pages and add text, images, or shapes, or replace selectable text blocks. Scanned pages without selectable text require OCR first.",
+    summary:
+      "Edit PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF to preview pages, add text, highlights, or images, replace selectable text, and save.",
     category: "edit",
     status: "available",
     icon: "pen",
@@ -389,7 +400,8 @@ export const tools: ToolDefinition[] = [
     slug: "watermark-pdf",
     name: "Watermark PDF",
     description: "Stamp text or an image across a PDF.",
-    summary: "Add a custom text or image watermark with configurable opacity, rotation, size, color, and page selection.",
+    summary:
+      "Watermark PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, choose a custom text or PNG/JPG stamp with opacity and position, and download.",
     category: "edit",
     status: "available",
     icon: "droplets",
@@ -412,7 +424,8 @@ export const tools: ToolDefinition[] = [
     slug: "page-numbers",
     name: "Page numbers",
     description: "Add page numbers in the position you choose.",
-    summary: "Insert customizable page numbers with your choice of position, format, font, size, color, and starting number.",
+    summary:
+      "Add Page Numbers to PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, choose position, numbering format, and starting number, and download.",
     category: "edit",
     status: "available",
     icon: "hash",
@@ -435,7 +448,8 @@ export const tools: ToolDefinition[] = [
     slug: "repair-pdf",
     name: "Repair PDF",
     description: "Recover a PDF that won't open correctly.",
-    summary: "Attempt structural recovery on damaged PDFs using xref rebuilding and Ghostscript re-distillation. Unrecoverable files are reported clearly.",
+    summary:
+      "Repair PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload a damaged PDF, run structural xref recovery, and download the repaired file if validation passes.",
     category: "optimize",
     status: "available",
     icon: "wrench",
@@ -458,7 +472,8 @@ export const tools: ToolDefinition[] = [
     slug: "ocr-pdf",
     name: "OCR PDF",
     description: "Make a scanned PDF searchable.",
-    summary: "Run optical character recognition on scanned PDF pages to embed a searchable text layer while keeping the original page appearance.",
+    summary:
+      "OCR PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload a scanned PDF, pick language, DPI, and page range, and download a searchable PDF.",
     category: "optimize",
     status: "available",
     icon: "scan",
@@ -481,7 +496,8 @@ export const tools: ToolDefinition[] = [
     slug: "protect-pdf",
     name: "Protect PDF",
     description: "Add a password before sharing a PDF.",
-    summary: "Encrypt a PDF with AES-256 password protection and configure printing, copying, and modification permissions.",
+    summary:
+      "Protect PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, set an AES-256 open password and permissions, and download the encrypted file.",
     category: "security",
     status: "available",
     icon: "lock",
@@ -504,7 +520,8 @@ export const tools: ToolDefinition[] = [
     slug: "unlock-pdf",
     name: "Unlock PDF",
     description: "Remove a password from a PDF you can open.",
-    summary: "Remove password protection from a PDF when you know the password and are authorized to unlock the document.",
+    summary:
+      "Unlock PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload your password-protected PDF, enter the known password, and download an unencrypted copy.",
     category: "security",
     status: "available",
     icon: "unlock",
@@ -527,7 +544,8 @@ export const tools: ToolDefinition[] = [
     slug: "sign-pdf",
     name: "Sign PDF",
     description: "Place a signature on a PDF.",
-    summary: "Draw a signature or upload a signature image, position and resize it on any page, and download the signed PDF.",
+    summary:
+      "Sign PDF online free with BestConvert — no account, no watermark, 25MB/150 page limit, files deleted after task. Upload one PDF, draw or upload a signature image, place it on any page, and download.",
     category: "security",
     status: "available",
     icon: "pen",

@@ -73,16 +73,20 @@ describe("page metadata and technical SEO", () => {
     expect(statusForPath("/contact")).toBe(200);
   });
 
-  it("lists all 46 indexable URLs in publicPaths and sitemap.xml and configures robots.txt", () => {
+  it("lists all 50 indexable URLs in publicPaths and sitemap.xml and configures robots.txt", () => {
     const paths = publicPaths();
-    expect(paths).toHaveLength(46);
+    expect(paths).toHaveLength(50);
     expect(paths).toContain("/");
     expect(paths).toContain("/contact");
     expect(paths).toContain("/bestconvert-vs-smallpdf");
     expect(paths).toContain("/bestconvert-vs-ilovepdf");
     expect(paths).toContain("/bestconvert-vs-sejda");
+    expect(paths).toContain("/pdf-statistics");
     expect(paths).toContain("/blog/best-free-pdf-converter-online-no-account");
     expect(paths).toContain("/blog/how-to-merge-pdf-online-free-without-watermark");
+    expect(paths).toContain("/blog/how-to-compress-pdf-online-free-without-losing-quality");
+    expect(paths).toContain("/blog/how-to-convert-pdf-to-jpg-online-free-high-quality");
+    expect(paths).toContain("/blog/best-smallpdf-alternative-free");
     expect(paths).toContain("/merge-pdf");
     expect(paths).toContain("/pdf-to-pdfa");
     expect(paths).toContain("/sign-pdf");
@@ -91,14 +95,18 @@ describe("page metadata and technical SEO", () => {
     expect(paths).toContain("/protect-pdf");
 
     const entries = sitemap();
-    expect(entries).toHaveLength(46);
+    expect(entries).toHaveLength(50);
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/merge-pdf");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/bestconvert-vs-smallpdf");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/bestconvert-vs-ilovepdf");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/bestconvert-vs-sejda");
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/pdf-statistics");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/blog/best-free-pdf-converter-online-no-account");
     expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/blog/how-to-merge-pdf-online-free-without-watermark");
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/blog/how-to-compress-pdf-online-free-without-losing-quality");
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/blog/how-to-convert-pdf-to-jpg-online-free-high-quality");
+    expect(entries.map((e) => e.url)).toContain("https://bestconvert.site/blog/best-smallpdf-alternative-free");
     const blogEntry = entries.find((e) => e.url.endsWith("/blog/compress-pdf-under-100kb-200kb"));
     expect(blogEntry?.lastModified).toBeTruthy();
 

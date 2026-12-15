@@ -111,16 +111,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "This tool splits pages. It does not extract a photo from inside a page or unlock a password-protected PDF.",
     faqs: [
       {
+        question: "How to split PDF online free?",
+        answer: "Upload one PDF, choose Page ranges, Every page, or Fixed interval, click Split PDF, and download your PDF or ZIP for free with no account.",
+      },
+      {
         question: "Can I extract only a few pages?",
-        answer: "Yes. Enter the page ranges you need and the other pages stay out of the download.",
+        answer: "Yes. Enter the page ranges you need (such as 1-3, 7) and the other pages stay out of the download.",
       },
       {
         question: "What do I get if every page is split?",
-        answer: "Each page becomes its own PDF, and those files are packed into a ZIP.",
+        answer: "Each page becomes its own PDF, and those files are packed into a single ZIP archive.",
       },
       {
-        question: "Can I split more than one PDF in the same task?",
-        answer: "No. Split PDF takes one document so the page numbers stay clear.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 input pages (with up to 150 total extracted pages per task).",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after splitting, and the download link expires automatically after about 1 hour.",
+      },
+      {
+        question: "Is Split PDF free without an account or watermark?",
+        answer: "Yes — Split PDF is completely free in your browser with no account and no watermark.",
       },
     ],
     guideLink: {
@@ -218,16 +230,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Rotation is clockwise only. Pages you do not list stay as they are. A password-protected PDF is rejected.",
     faqs: [
       {
+        question: "How to rotate PDF pages online free?",
+        answer: "Upload 1 to 20 PDFs, pick 90, 180, or 270 degrees clockwise for All pages or a Custom range, click Rotate PDF, and download for free.",
+      },
+      {
         question: "Can I rotate a single page?",
-        answer: "Yes. Enter that page number and the other pages stay in their original orientation.",
+        answer: "Yes. Switch to Custom range and enter that page number while other pages keep their original orientation.",
       },
       {
-        question: "Which direction does the page turn?",
-        answer: "Pages turn clockwise by 90, 180, or 270 degrees.",
+        question: "Does rotating crop or reduce PDF quality?",
+        answer: "No. Pages rotate cleanly clockwise without cropping, resizing, or re-encoding text and images.",
       },
       {
-        question: "Does rotating crop the page?",
-        answer: "No. The page turns. The tool does not crop, resize, or rewrite the content.",
+        question: "What is the file size and page limit?",
+        answer: "Up to 25MB and 150 pages per PDF file, with 1 to 20 files and 100MB total per task.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after rotation, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Rotate PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["merge-pdf", "split-pdf", "compress-pdf"],
@@ -398,16 +422,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Scanned pages without selectable text require [OCR PDF](/ocr-pdf) first. Columns, text boxes, and tight layouts can move.",
     faqs: [
       {
+        question: "How to convert PDF to Word online free?",
+        answer: "Upload one PDF with selectable text, click Convert to Word, and download your editable .docx file for free with no account.",
+      },
+      {
         question: "Will the Word file look exactly like the PDF?",
-        answer: "Not always. Simple text usually comes across. Complex layouts, columns, and decorative spacing can change.",
+        answer: "Simple text and tables usually come across cleanly, while complex multi-column layouts and decorative spacing can shift.",
       },
       {
         question: "Can it convert a scanned PDF?",
-        answer: "Not directly. Scanned pages are images without selectable text—run OCR PDF first to add a searchable text layer before converting to Word.",
+        answer: "Not directly. Scanned pages are images without selectable text — run OCR PDF first to add a searchable text layer before converting to Word.",
       },
       {
-        question: "Which Word format do I download?",
-        answer: "The download is a .docx file you can open in Word or another editor that supports DOCX.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after conversion, and the DOCX download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Is PDF to Word free without a watermark?",
+        answer: "Yes — BestConvert PDF to Word is free in your browser with no account and no watermark.",
       },
     ],
     related: ["word-to-pdf", "pdf-to-excel", "pdf-to-powerpoint"],
@@ -425,16 +461,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Fonts that are not installed on the server are substituted, so a line can wrap differently. The tool converts one Word file at a time.",
     faqs: [
       {
+        question: "How to convert Word to PDF online free?",
+        answer: "Upload one .doc or .docx file, click Convert to PDF, and download your clean PDF for free with no account or watermark.",
+      },
+      {
         question: "Do you accept both DOC and DOCX?",
-        answer: "Yes. Both .doc and .docx are accepted after the file contents are checked.",
+        answer: "Yes. Both .doc and .docx are accepted after verifying the real file contents.",
       },
       {
-        question: "Why does the PDF look slightly different?",
-        answer: "A font that is not on the server is replaced. That can change line breaks or spacing.",
+        question: "Why might fonts or line breaks look slightly different?",
+        answer: "Custom fonts not installed on the server are substituted, which can slightly adjust line breaks or spacing.",
       },
       {
-        question: "Can I convert the PDF back to Word?",
-        answer: "Yes. Use PDF to Word, then check the layout because the two conversions are not perfect mirrors.",
+        question: "What is the file size limit?",
+        answer: "1 Word file per task, up to 25MB (with standard 150-page PDF limits across BestConvert tools).",
+      },
+      {
+        question: "Are my uploaded Word files private?",
+        answer: "Yes — your Word document is deleted right after conversion, and the PDF download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or desktop Word installed?",
+        answer: "No — everything runs free in your browser with no account, no installation, and no watermark.",
       },
     ],
     related: ["pdf-to-word", "excel-to-pdf", "powerpoint-to-pdf"],
@@ -452,16 +500,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "This is not a picture of the page. Scanned tables without selectable text cannot be extracted. Merged cells and unusual layouts may need cleanup.",
     faqs: [
       {
+        question: "How to convert PDF to Excel online free?",
+        answer: "Upload one PDF containing tables or selectable text, click Convert to Excel, and download your .xlsx workbook for free.",
+      },
+      {
         question: "Does every page become a spreadsheet image?",
-        answer: "No. The tool extracts tables and selectable text. It does not paste a picture of the page into Excel.",
+        answer: "No. The tool extracts real tables into sheets and lists selectable text in rows rather than pasting page images.",
       },
       {
-        question: "What happens when a page has no table?",
-        answer: "Selectable text from that page is listed in rows. A scanned page with no text cannot be converted.",
+        question: "Can it extract tables from a scanned PDF?",
+        answer: "Scanned pages without selectable text cannot be converted directly — run OCR PDF first, then convert to Excel.",
       },
       {
-        question: "Will the columns match the PDF exactly?",
-        answer: "Simple tables usually do. Complex or nested tables can shift and should be reviewed.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after conversion, and the Excel download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Is PDF to Excel free without an account?",
+        answer: "Yes — completely free in your browser with no account and no watermark.",
       },
     ],
     guideLink: {
@@ -483,16 +543,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "A wide sheet may break across pages. Fonts that are not installed on the server are substituted. Macros are not run.",
     faqs: [
       {
+        question: "How to convert Excel to PDF online free?",
+        answer: "Upload one .xls or .xlsx spreadsheet, click Convert to PDF, and download your PDF for free with no account.",
+      },
+      {
         question: "Are both XLS and XLSX supported?",
-        answer: "Yes. Both formats are accepted after the file contents are checked.",
+        answer: "Yes. Both .xls and .xlsx workbooks are accepted after verifying the file contents.",
       },
       {
-        question: "Will every sheet be included?",
-        answer: "The workbook is printed to PDF. Very wide sheets can span multiple pages, so review the download.",
+        question: "Will every sheet be included in the PDF?",
+        answer: "Yes. The workbook is rendered to PDF; very wide sheets may split across pages, so review the download.",
       },
       {
-        question: "Can I turn the PDF tables back into Excel?",
-        answer: "Yes. Use PDF to Excel. Review the cells, because a PDF table is not always a perfect spreadsheet.",
+        question: "What is the file size limit?",
+        answer: "1 Excel workbook per task, up to 25MB (with macros disabled for security).",
+      },
+      {
+        question: "Are my spreadsheets private?",
+        answer: "Yes — uploaded Excel files are deleted right after conversion, and the PDF download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Excel to PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["pdf-to-excel", "word-to-pdf", "powerpoint-to-pdf"],
@@ -510,16 +582,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Editable mode can move complex layouts. Picture mode keeps the look but the text is not editable. Scanned text is not recognized with OCR.",
     faqs: [
       {
-        question: "When should I use picture mode?",
-        answer: "Use picture mode when the page design matters more than editing the words. Each page becomes an image on a slide.",
+        question: "How to convert PDF to PowerPoint online free?",
+        answer: "Upload one PDF, pick Editable text or Picture mode, click Convert to PowerPoint, and download your .pptx deck for free.",
       },
       {
-        question: "Is the editable text identical to the PDF?",
-        answer: "Selectable text is copied, but columns and tight layouts may not land in the same place.",
+        question: "When should I use Picture mode vs Editable mode?",
+        answer: "Use Picture mode when preserving exact visual design matters most, or Editable mode when you need to edit selectable text on slides.",
       },
       {
-        question: "Can I save the slides as a PDF again?",
-        answer: "Yes. Use PowerPoint to PDF after you finish editing the deck.",
+        question: "Can I save the slides back as a PDF later?",
+        answer: "Yes. After editing your PPTX deck, use PowerPoint to PDF to export it back to PDF.",
+      },
+      {
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after conversion, and the PPTX download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Is PDF to PowerPoint free without an account or watermark?",
+        answer: "Yes — free in your browser with no account and no watermark.",
       },
     ],
     related: ["powerpoint-to-pdf", "pdf-to-word", "pdf-to-jpg"],
@@ -537,16 +621,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Fonts missing on the server are substituted. Animations and speaker notes are not a separate interactive slideshow in the PDF.",
     faqs: [
       {
-        question: "Do you accept PPT and PPTX?",
-        answer: "Yes. Both .ppt and .pptx are accepted after the file contents are checked.",
+        question: "How to convert PowerPoint to PDF online free?",
+        answer: "Upload one .ppt or .pptx slide deck, click Convert to PDF, and download your PDF for free with no account.",
       },
       {
-        question: "Are animations kept?",
-        answer: "The PDF shows the slides as pages. It is not an interactive slideshow, so animations are not played.",
+        question: "Do you accept both PPT and PPTX?",
+        answer: "Yes. Both .ppt and .pptx files are accepted after verifying their binary contents.",
       },
       {
-        question: "Can I edit the slides after converting to PDF?",
-        answer: "Use PDF to PowerPoint if you need slides again. Check the layout after that conversion.",
+        question: "Are slide animations kept in the PDF?",
+        answer: "No. Each slide becomes a static PDF page, so interactive animations are not played.",
+      },
+      {
+        question: "What is the file size limit?",
+        answer: "1 PowerPoint file per task, up to 25MB.",
+      },
+      {
+        question: "Are my presentations private?",
+        answer: "Yes — uploaded presentations are deleted right after conversion, and the PDF download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — PowerPoint to PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["pdf-to-powerpoint", "word-to-pdf", "excel-to-pdf"],
@@ -564,16 +660,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "An uploaded HTML file is rendered without scripts and without network access, so external images and JavaScript will not run. Pages that need a login cannot be fetched.",
     faqs: [
       {
+        question: "How to convert HTML to PDF online free?",
+        answer: "Upload an .html or .htm file or paste a public http/https URL, choose A4 or Letter, click Convert to PDF, and download for free.",
+      },
+      {
         question: "Can I convert a local or private address?",
-        answer: "No. Local, private, and file addresses are blocked. Only a public http or https address is requested.",
+        answer: "No. Local, private, and file addresses are blocked for security — only public http or https URLs are fetched.",
       },
       {
-        question: "Will JavaScript on my HTML file run?",
-        answer: "No. Uploaded HTML is rendered with scripts and network access turned off.",
+        question: "Will JavaScript inside an uploaded HTML file run?",
+        answer: "No. Uploaded HTML files are rendered safely with scripts and network access disabled.",
       },
       {
-        question: "Can I choose the paper size?",
-        answer: "Yes. Choose A4 or US Letter before the PDF is created.",
+        question: "What are the file and response size limits?",
+        answer: "Uploaded HTML files can be up to 25MB, and public URL responses are capped at 10MB.",
+      },
+      {
+        question: "Are my HTML files private?",
+        answer: "Yes — uploaded HTML files are deleted right after rendering, and the PDF download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — HTML to PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["word-to-pdf", "jpg-to-pdf", "pdf-to-pdfa"],
@@ -591,16 +699,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "The check is not a full ISO or veraPDF certification. Some PDFs with unusual fonts, transparency, or encryption cannot be converted.",
     faqs: [
       {
-        question: "Is this a certified PDF/A file?",
-        answer: "The converter writes PDF/A markers and checks that those markers, an output intent, and the page structure are present. That is not a full ISO certification.",
+        question: "How to convert PDF to PDF/A online free?",
+        answer: "Upload one PDF, pick PDF/A-1b, PDF/A-2b, or PDF/A-3b, click Convert to PDF/A, and download your archival PDF for free.",
+      },
+      {
+        question: "Is this a formally ISO-certified PDF/A file?",
+        answer: "The converter writes PDF/A markers and checks that archive markers, an output intent, and readable structure are present — this is not formal ISO 19005 certification.",
       },
       {
         question: "Which PDF/A level should I choose?",
-        answer: "PDF/A-1b is the strictest common archive profile. PDF/A-2b and PDF/A-3b allow newer PDF features. Pick the level your archive asked for.",
+        answer: "PDF/A-1b is the strictest common archive profile, while PDF/A-2b and PDF/A-3b support newer PDF features. Match what your archive specifies.",
       },
       {
-        question: "Will a password-protected PDF convert?",
-        answer: "No. Password-protected PDFs are rejected.",
+        question: "What is the file size and page limit?",
+        answer: "1 unencrypted PDF per task, up to 25MB and 150 pages (password-protected PDFs are rejected).",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after conversion, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — PDF to PDF/A is free in your browser with no account and no watermark.",
       },
     ],
     related: ["compress-pdf", "merge-pdf", "html-to-pdf"],
@@ -698,16 +818,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Watermark PDF accepts 1 PDF (up to 25 MB and 150 pages) plus, in image mode, 1 PNG or JPG watermark image (up to 25 MB and 40 megapixels, within the 100 MB task limit). Watermarks are flattened onto the page in the downloaded PDF.",
     faqs: [
       {
+        question: "How to watermark a PDF online free?",
+        answer: "Upload one PDF, choose Text or Image watermark mode, set opacity, rotation, position, and page range, click Add Watermark, and download for free.",
+      },
+      {
         question: "Can I use my own logo as a watermark?",
         answer: "Yes. Switch to Image mode and upload a PNG or JPG logo, then adjust its scale, opacity, and position.",
       },
       {
-        question: "Can I watermark only specific pages?",
-        answer: "Yes. Choose Custom range and enter pages such as 1, 3-5 to leave other pages untouched.",
+        question: "Can I watermark only specific pages or tile across the page?",
+        answer: "Yes. Use Custom range for specific pages (such as 1, 3-5) and pick Tile position to repeat the watermark across each page.",
       },
       {
-        question: "Can I tile a watermark across the entire page?",
-        answer: "Yes. Select the Tile position to repeat the watermark across the page.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF up to 25MB and 150 pages, plus 1 optional PNG or JPG watermark image up to 25MB (100MB total per task).",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs and watermark images are deleted right after processing, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get BestConvert branding?",
+        answer: "No — only the custom watermark you configure is applied, with no account and no BestConvert branding.",
       },
     ],
     related: ["page-numbers", "protect-pdf", "edit-pdf"],
@@ -725,16 +857,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Page numbers are stamped at the chosen margin. Documents with very narrow margins may need a smaller font size.",
     faqs: [
       {
-        question: "Can I start numbering from a number other than 1?",
-        answer: "Yes. Set any starting number between 1 and 10,000, which is useful for appendices or multi-part reports.",
+        question: "How to add page numbers to a PDF online free?",
+        answer: "Upload one PDF, pick position, numbering format, font, size, and starting number, click Add Page Numbers, and download for free.",
       },
       {
-        question: "Can I skip the cover page?",
-        answer: "Yes. Use Custom range (for example 2-10) so page 1 stays unnumbered.",
+        question: "Can I skip the cover page or start from a custom number?",
+        answer: "Yes. Use Custom range (such as 2-10) to skip page 1, and set any starting number from 1 to 10,000.",
       },
       {
         question: "Which numbering formats are supported?",
-        answer: "You can choose plain numbers (1), fraction style (1 / 5), Page 1, or Page 1 of 5.",
+        answer: "Choose plain numbers (1), fraction style (1 / 5), Page 1, or Page 1 of 5.",
+      },
+      {
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after numbering, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Page numbers is free in your browser with no account and no watermark.",
       },
     ],
     related: ["merge-pdf", "split-pdf", "watermark-pdf"],
@@ -752,16 +896,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Severely truncated files with missing object streams or password-protected PDFs cannot be repaired automatically.",
     faqs: [
       {
+        question: "How to repair a corrupted PDF online free?",
+        answer: "Upload your damaged PDF, click Repair PDF to run cross-reference rebuilding and Ghostscript recovery, and download the repaired file for free.",
+      },
+      {
         question: "What kind of PDF damage can be repaired?",
         answer: "Broken cross-reference tables, missing EOF markers, and minor stream corruption can often be recovered.",
       },
       {
-        question: "What happens if a PDF cannot be recovered?",
-        answer: "The tool reports that the file is unrecoverable rather than returning an empty or broken download.",
+        question: "What happens if a PDF cannot be recovered or is encrypted?",
+        answer: "Unrecoverable files are reported clearly rather than returning a broken download; password-protected PDFs must be unlocked first with Unlock PDF.",
       },
       {
-        question: "Can it repair a password-protected PDF?",
-        answer: "No. Unlock the PDF first if you have the password, then run Repair PDF.",
+        question: "What is the file size and page limit?",
+        answer: "1 damaged PDF per task up to 25MB, with recovered output validated up to 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after repair, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Repair PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["compress-pdf", "pdf-to-pdfa", "unlock-pdf"],
@@ -779,16 +935,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "OCR accuracy depends on scan clarity and contrast. Handwritten notes or heavily skewed scans may have lower recognition accuracy.",
     faqs: [
       {
+        question: "How to OCR a scanned PDF online free?",
+        answer: "Upload one scanned PDF, pick the language, resolution (150 or 200 DPI), and pages, click Run OCR, and download your searchable PDF for free.",
+      },
+      {
         question: "Does OCR change how my scanned pages look?",
-        answer: "No. The original scanned page image is preserved with an invisible, selectable text layer aligned underneath.",
+        answer: "No. Your original scanned page image stays intact with an invisible, selectable text layer aligned underneath.",
       },
       {
-        question: "Which languages are supported?",
-        answer: "English is always available, along with installed language packs such as Spanish, French, German, Italian, and Portuguese.",
+        question: "Which languages and page options are supported?",
+        answer: "English plus installed packs (such as Spanish, French, German, Italian, and Portuguese), on all pages or a custom range.",
       },
       {
-        question: "Can I run OCR on specific pages only?",
-        answer: "Yes. Enter a custom page range to OCR only the scanned pages in a mixed document.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my scanned files private?",
+        answer: "Yes — uploaded PDFs are deleted right after OCR completes, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — OCR PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["pdf-to-word", "pdf-to-excel", "compress-pdf"],
@@ -806,6 +974,10 @@ export const toolContent: Record<string, ToolCopy> = {
       "Passwords are never stored or logged. If you forget the password you set, the file cannot be recovered.",
     faqs: [
       {
+        question: "How to password-protect a PDF online free?",
+        answer: "Upload one unencrypted PDF, enter an open password, choose printing/copying permissions, click Protect PDF, and download your encrypted file for free.",
+      },
+      {
         question: "What encryption standard is used?",
         answer: "Files are encrypted with AES-256 and verified before the download link is created.",
       },
@@ -814,8 +986,16 @@ export const toolContent: Record<string, ToolCopy> = {
         answer: "No. Passwords are used only in memory during encryption and are never saved or logged.",
       },
       {
-        question: "Can I restrict printing and copying?",
-        answer: "Yes. Use the permission toggles to allow or restrict printing, text copying, and modifications.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — your original PDF is deleted right after encryption, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Protect PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["unlock-pdf", "sign-pdf", "watermark-pdf"],
@@ -833,16 +1013,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "This tool does not bypass, crack, or recover unknown passwords. You must provide the valid password.",
     faqs: [
       {
+        question: "How to unlock a PDF online free?",
+        answer: "Upload your password-protected PDF, enter the known password, confirm authorization, click Unlock PDF, and download an unencrypted copy for free.",
+      },
+      {
         question: "Can this tool unlock a PDF if I forgot the password?",
-        answer: "No. Only PDFs where you supply the correct password can be unlocked.",
+        answer: "No. Only PDFs where you supply the valid known password can be unlocked.",
       },
       {
         question: "Is my password saved anywhere?",
-        answer: "No. Your password is used once to decrypt the file and is never logged or stored.",
+        answer: "No. Your password is used once in memory to decrypt the file and is never logged or stored.",
       },
       {
-        question: "Will the unlocked PDF keep all pages and formatting?",
-        answer: "Yes. All pages and content are preserved in an unencrypted copy.",
+        question: "What is the file size and page limit?",
+        answer: "1 encrypted PDF per task, up to 25MB and 150 pages.",
+      },
+      {
+        question: "Are my files private?",
+        answer: "Yes — uploaded PDFs are deleted right after unlocking, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Unlock PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["protect-pdf", "merge-pdf", "split-pdf"],
@@ -860,16 +1052,28 @@ export const toolContent: Record<string, ToolCopy> = {
       "Sign PDF accepts 1 PDF (up to 25 MB and 150 pages) plus 1 drawn or uploaded PNG/JPG signature image (up to 25 MB and 40 megapixels, within the 100 MB task limit, up to 50 placements). Signatures are visual images rather than cryptographic X.509 digital certificates.",
     faqs: [
       {
+        question: "How to sign a PDF online free?",
+        answer: "Upload one PDF, draw your signature or upload a PNG/JPG signature image, place and resize it on any page, click Sign PDF, and download for free.",
+      },
+      {
         question: "Is this a visual signature or a cryptographic digital signature?",
-        answer: "It is a visual image signature stamped onto the PDF page, not a cryptographic certificate-based digital signature.",
+        answer: "It is a visual image signature placed onto the PDF page, not a cryptographic X.509 certificate-based digital signature.",
       },
       {
-        question: "Can I sign multiple pages?",
-        answer: "Yes. Switch between pages in the preview and place your signature wherever needed.",
+        question: "Can I sign multiple pages or upload a transparent PNG?",
+        answer: "Yes. Switch pages in the preview to place signatures on any page, using a drawn signature or a transparent PNG/JPG image.",
       },
       {
-        question: "Can I upload a transparent PNG signature?",
-        answer: "Yes. Both transparent PNGs and JPG images are supported, or you can draw directly on the pad.",
+        question: "What is the file size and page limit?",
+        answer: "1 PDF up to 25MB and 150 pages, plus 1 signature image up to 25MB (100MB total, up to 50 placements).",
+      },
+      {
+        question: "Are my signed PDFs and signature images private?",
+        answer: "Yes — uploaded PDFs and signature images are deleted right after signing, and the download expires automatically after about 1 hour.",
+      },
+      {
+        question: "Do I need an account or get a watermark?",
+        answer: "No — Sign PDF is free in your browser with no account and no watermark.",
       },
     ],
     related: ["edit-pdf", "protect-pdf", "watermark-pdf"],

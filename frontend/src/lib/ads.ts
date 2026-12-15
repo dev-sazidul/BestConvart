@@ -17,9 +17,13 @@ const STATIC_AD_PATHS = [
   "/bestconvert-vs-smallpdf",
   "/bestconvert-vs-ilovepdf",
   "/bestconvert-vs-sejda",
+  "/pdf-statistics",
 ] as const;
 
 const INDEXABLE_BLOG_SLUGS = [
+  "best-smallpdf-alternative-free",
+  "how-to-convert-pdf-to-jpg-online-free-high-quality",
+  "how-to-compress-pdf-online-free-without-losing-quality",
   "how-to-merge-pdf-online-free-without-watermark",
   "best-free-pdf-converter-online-no-account",
   "compress-pdf-under-100kb-200kb",
