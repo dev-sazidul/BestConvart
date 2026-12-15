@@ -1,6 +1,9 @@
 import { getAllBlogs, getBlogBySlug } from "@/lib/blogs";
 import { helpFaqs } from "@/lib/help-faq";
 import { homeFaqs } from "@/lib/home-faq";
+import { vsIlovepdfFaqs } from "@/lib/vs-ilovepdf-faq";
+import { vsSejdaFaqs } from "@/lib/vs-sejda-faq";
+import { vsSmallpdfFaqs } from "@/lib/vs-smallpdf-faq";
 import { getToolCopy } from "@/lib/tool-content";
 import { availableTools, getTool } from "@/lib/tools";
 
@@ -10,7 +13,20 @@ export type PageHead = {
   path: string;
 };
 
-const STATIC_PATHS = new Set(["/", "/tools", "/convert-pdf", "/help", "/about", "/contact", "/privacy", "/terms", "/blog"]);
+const STATIC_PATHS = new Set([
+  "/",
+  "/tools",
+  "/convert-pdf",
+  "/help",
+  "/about",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/blog",
+  "/bestconvert-vs-smallpdf",
+  "/bestconvert-vs-ilovepdf",
+  "/bestconvert-vs-sejda",
+]);
 
 const parentOrganizationNode = {
   "@type": "Organization",
@@ -247,6 +263,19 @@ export function structuredData(head: PageHead, origin: string): unknown {
           { name: blog.title, path: head.path },
         ]),
       ];
+      if (blog.howTo && blog.howTo.steps.length > 0) {
+        graph.push({
+          "@type": "HowTo",
+          name: blog.howTo.name,
+          description: blog.howTo.description,
+          step: blog.howTo.steps.map((step, index) => ({
+            "@type": "HowToStep",
+            position: index + 1,
+            name: step.name,
+            text: step.text,
+          })),
+        });
+      }
       if (blog.faqs.length > 0) {
         graph.push(faqNode(blog.faqs));
       }
@@ -322,6 +351,48 @@ export function structuredData(head: PageHead, origin: string): unknown {
       "@graph": [
         { ...page, "@type": "AboutPage" },
         fullOrganizationNode(origin),
+      ],
+    };
+  }
+
+  if (head.path === "/bestconvert-vs-smallpdf") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        faqNode(vsSmallpdfFaqs),
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "BestConvert vs Smallpdf", path: "/bestconvert-vs-smallpdf" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/bestconvert-vs-ilovepdf") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        faqNode(vsIlovepdfFaqs),
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "BestConvert vs iLovePDF", path: "/bestconvert-vs-ilovepdf" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/bestconvert-vs-sejda") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        faqNode(vsSejdaFaqs),
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "BestConvert vs Sejda", path: "/bestconvert-vs-sejda" },
+        ]),
       ],
     };
   }
