@@ -48,6 +48,11 @@ export function Footer() {
             <li><FooterLink to="/about">About</FooterLink></li>
             <li><FooterLink to="/help">Help</FooterLink></li>
             <li><FooterLink to="/contact">Contact</FooterLink></li>
+            <li className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Compare &amp; Data</li>
+            <li><FooterLink to="/bestconvert-vs-smallpdf">BestConvert vs Smallpdf</FooterLink></li>
+            <li><FooterLink to="/bestconvert-vs-ilovepdf">BestConvert vs iLovePDF</FooterLink></li>
+            <li><FooterLink to="/bestconvert-vs-sejda">BestConvert vs Sejda</FooterLink></li>
+            <li><FooterLink to="/pdf-statistics">PDF Statistics</FooterLink></li>
           </ul>
         </div>
         <div>
