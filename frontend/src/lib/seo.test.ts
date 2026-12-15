@@ -94,11 +94,15 @@ describe("page metadata and technical SEO", () => {
 
     const robotsConfig = robots();
     expect(robotsConfig.sitemap).toBe("https://bestconvert.site/sitemap.xml");
-    expect(robotsConfig.rules).toEqual({
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/api/"],
-    });
+    expect(robotsConfig.rules).toEqual([
+      { userAgent: "*", allow: "/", disallow: ["/api/"] },
+      { userAgent: "GPTBot", allow: "/", disallow: ["/api/"] },
+      { userAgent: "ClaudeBot", allow: "/", disallow: ["/api/"] },
+      { userAgent: "PerplexityBot", allow: "/", disallow: ["/api/"] },
+      { userAgent: "Google-Extended", allow: "/", disallow: ["/api/"] },
+      { userAgent: "Bingbot", allow: "/", disallow: ["/api/"] },
+      { userAgent: "CCBot", allow: "/", disallow: ["/api/"] },
+    ]);
   });
 
   it("gives every working tool and blog article a unique BestConvert title with zero Convarter typos", () => {
