@@ -29,6 +29,29 @@ const guides = [
   },
 ];
 
+const comparisonsAndStats = [
+  {
+    slug: "/bestconvert-vs-smallpdf",
+    title: "BestConvert vs Smallpdf",
+    summary: "Compare free tools, no-account access, daily limits, and file size caps.",
+  },
+  {
+    slug: "/bestconvert-vs-ilovepdf",
+    title: "BestConvert vs iLovePDF",
+    summary: "See how BestConvert's 22 free PDF tools compare with iLovePDF's free limits.",
+  },
+  {
+    slug: "/bestconvert-vs-sejda",
+    title: "BestConvert vs Sejda",
+    summary: "Compare hourly caps, page limits, and free browser PDF workflows side by side.",
+  },
+  {
+    slug: "/pdf-statistics",
+    title: "PDF Statistics 2026",
+    summary: "Sourced global data on PDF adoption, mobile viewing, e-signatures, and common tasks.",
+  },
+];
+
 export function HomePage() {
   return (
     <div>
@@ -112,6 +135,25 @@ export function HomePage() {
             <p className="mt-4 text-sm text-muted">
               Explore all 22 utilities on <Link to="/tools" className={link}>All PDF tools</Link>, jump to format conversion on <Link to="/convert-pdf" className={link}>Convert PDF</Link>, read every guide on the <Link to="/blog" className={link}>PDF Blog</Link>, or learn more <Link to="/about" className={link}>About BestConvert</Link>.
             </p>
+          </div>
+
+          <div>
+            <h2 className="text-xl font-semibold text-ink">Compare BestConvert &amp; PDF Statistics</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              See how BestConvert compares against popular PDF converters or review sourced industry usage statistics.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {comparisonsAndStats.map((item) => (
+                <Link
+                  key={item.slug}
+                  to={item.slug}
+                  className={`block rounded-2xl border border-line bg-white p-4 transition hover:border-primary/40 ${focusRing}`}
+                >
+                  <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted">{item.summary}</p>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
 
