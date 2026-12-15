@@ -6,10 +6,10 @@ import { statusForPath, structuredData } from "@/lib/seo";
 import { getTool } from "@/lib/tools";
 
 describe("SEO blogs", () => {
-  it("has all 12 comprehensive blog posts", () => {
+  it("has all 15 comprehensive blog posts", () => {
     const all = getAllBlogs();
-    expect(all).toHaveLength(12);
-    expect(new Set(all.map((b) => b.slug)).size).toBe(12);
+    expect(all).toHaveLength(15);
+    expect(new Set(all.map((b) => b.slug)).size).toBe(15);
   });
 
   it("ensures every blog post has 700+ words", () => {

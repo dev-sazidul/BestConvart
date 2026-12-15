@@ -1,6 +1,7 @@
 import { getAllBlogs, getBlogBySlug } from "@/lib/blogs";
 import { helpFaqs } from "@/lib/help-faq";
 import { homeFaqs } from "@/lib/home-faq";
+import { pdfStatisticsFaqs } from "@/lib/pdf-statistics-faq";
 import { vsIlovepdfFaqs } from "@/lib/vs-ilovepdf-faq";
 import { vsSejdaFaqs } from "@/lib/vs-sejda-faq";
 import { vsSmallpdfFaqs } from "@/lib/vs-smallpdf-faq";
@@ -26,6 +27,7 @@ const STATIC_PATHS = new Set([
   "/bestconvert-vs-smallpdf",
   "/bestconvert-vs-ilovepdf",
   "/bestconvert-vs-sejda",
+  "/pdf-statistics",
 ]);
 
 const parentOrganizationNode = {
@@ -392,6 +394,20 @@ export function structuredData(head: PageHead, origin: string): unknown {
         breadcrumb(origin, [
           { name: "Home", path: "/" },
           { name: "BestConvert vs Sejda", path: "/bestconvert-vs-sejda" },
+        ]),
+      ],
+    };
+  }
+
+  if (head.path === "/pdf-statistics") {
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        page,
+        faqNode(pdfStatisticsFaqs),
+        breadcrumb(origin, [
+          { name: "Home", path: "/" },
+          { name: "PDF Statistics 2026", path: "/pdf-statistics" },
         ]),
       ],
     };
