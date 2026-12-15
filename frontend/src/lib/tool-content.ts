@@ -65,34 +65,31 @@ export const toolContent: Record<string, ToolCopy> = {
     faqsHeading: "Frequently asked questions",
     faqs: [
       {
+        question: "How to merge PDF online free?",
+        answer:
+          "Upload 2 to 20 PDF files on BestConvert, arrange them in order, click Merge PDF, and download your combined file. It is completely free.",
+      },
+      {
+        question: "Is Merge PDF free?",
+        answer: "Yes — Merge PDF is free with no account and no watermark.",
+      },
+      {
+        question: "What is the file size limit?",
+        answer: "Up to 25MB and 150 pages per PDF file (2 to 20 files, 100MB total per task).",
+      },
+      {
         question: "Can I change the page order before merging?",
         answer:
-          "Yes. Drag the files into the order you want on larger screens, or use the Up and Down arrow buttons next to each file. The finished PDF follows that exact file order from top to bottom.",
+          "Yes — drag files into your preferred order on desktop, or use the Up and Down buttons on mobile, before clicking Merge PDF.",
       },
       {
-        question: "How many PDFs can I merge at once?",
+        question: "Are my files private?",
         answer:
-          "You can merge between 2 and 20 PDF files in a single task, with each file up to 25 MB and 150 pages, and up to 100 MB across the whole upload. If you have more than 20 files, merge them in batches and combine the resulting PDFs.",
+          "Yes — uploaded PDFs are deleted right after the task, and the download expires automatically after about 1 hour.",
       },
       {
-        question: "Does merging keep bookmarks and form fields?",
-        answer:
-          "The tool joins the pages cleanly in order. It does not copy interactive bookmark trees, comments, or merge interactive form fields across separate documents.",
-      },
-      {
-        question: "Does merging PDFs reduce text or image quality?",
-        answer:
-          "No. Pages are appended directly without rasterizing vector text or recompressing embedded images, so visual quality and text sharpness remain identical to your source PDFs.",
-      },
-      {
-        question: "Why was one of my PDFs rejected as password-protected or invalid?",
-        answer:
-          "Encrypted PDFs cannot be read without a password, and non-PDF or truncated files fail content validation. Remove a known password first using Unlock PDF, or run damaged files through Repair PDF before merging.",
-      },
-      {
-        question: "Are my uploaded PDFs deleted after merging?",
-        answer:
-          "Yes. Original uploaded files are deleted from the temporary job folder immediately after the merged PDF is created, and the finished download is removed automatically after about 1 hour.",
+        question: "Do I need an account?",
+        answer: "No — everything runs in your browser with no account or installation needed.",
       },
     ],
     guideLink: {
@@ -174,34 +171,32 @@ export const toolContent: Record<string, ToolCopy> = {
     faqsHeading: "Frequently asked questions",
     faqs: [
       {
-        question: "Why is my compressed PDF almost the same size?",
+        question: "How to compress PDF free?",
         answer:
-          "Text-only PDFs and files whose images are already heavily compressed have very little redundant data left to remove. Rather than returning a bloated file, BestConvert keeps the compact version and notes on the result screen that the size stayed about the same.",
+          "Upload 1 to 20 PDF files, choose High quality, Recommended, or Smallest size, click Compress PDF, and download your smaller file for free.",
       },
       {
-        question: "Will the text stay readable?",
+        question: "Will compressing a PDF cause quality loss?",
         answer:
-          "In High quality and Recommended modes, digital vector text is not rasterized and stays crisp at any zoom level while embedded images are optimized. Smallest size applies stronger 96 DPI reduction to image-containing PDFs, which can soften scanned text and photos.",
+          "High quality and Recommended keep digital text sharp while optimizing images; Smallest size lowers image detail to 96 DPI for maximum size reduction.",
       },
       {
-        question: "Can I compress several PDFs together?",
+        question: "Can I compress a PDF under 100KB?",
         answer:
-          "Yes. You can add up to 20 PDF files in one task (up to 25 MB and 150 pages per file, and 100 MB total). Multiple compressed PDFs are packaged into a single ZIP download.",
+          "Yes, for many short or image-heavy files — choose Smallest size for the strongest reduction, though final size depends on your PDF's contents.",
       },
       {
-        question: "Which compression level should I choose?",
-        answer:
-          "Choose Recommended for everyday email and portal uploads, High quality when preserving photo sharpness matters most, and Smallest size when shrinking large scans as much as possible is more important than fine image detail.",
+        question: "What is the file size limit?",
+        answer: "Up to 25MB and 150 pages per PDF file (1 to 20 files, 100MB total per task).",
       },
       {
-        question: "Can compression accidentally make my PDF larger?",
+        question: "Are my files private?",
         answer:
-          "No. The server compares every compressed candidate against your original file byte-for-byte and keeps the original if re-encoding would increase the file size.",
+          "Yes — uploaded PDFs are deleted right after the task, and the download is removed automatically after about 1 hour.",
       },
       {
-        question: "How are my files handled for privacy?",
-        answer:
-          "Files are processed in an isolated temporary folder on the server. Your uploaded originals are deleted right after compression completes, and the download link is automatically deleted after about 1 hour.",
+        question: "Do I need an account?",
+        answer: "No — Compress PDF is free in your browser with no account and no watermark.",
       },
     ],
     guideLink: {
@@ -279,34 +274,32 @@ export const toolContent: Record<string, ToolCopy> = {
     faqsHeading: "Frequently asked questions",
     faqs: [
       {
-        question: "Do I get one image per page?",
+        question: "How to convert PDF to JPG free?",
         answer:
-          "Yes. Each selected PDF page is rendered as its own separate JPG image. It does not extract individual embedded photos from inside a page.",
+          "Upload one PDF, choose 96, 150, or 200 DPI and All pages or Custom range, click Convert to JPG, and download your JPG or ZIP file for free.",
       },
       {
-        question: "Which resolution should I choose?",
+        question: "What image quality options are available?",
         answer:
-          "Choose Screen (96 DPI) for lightweight web thumbnails, Standard (150 DPI) for balanced everyday sharing, or High (200 DPI) for sharper text, dense tables, and zoomable detail—keeping in mind that higher DPI creates larger JPG files.",
+          "Pick Screen (96 DPI) for lightweight previews, Standard (150 DPI) for everyday sharing, or High (200 DPI) for sharper text and tables.",
       },
       {
-        question: "Can I turn the JPG files back into a PDF?",
+        question: "Can I convert all pages or only selected pages?",
         answer:
-          "Yes. Upload up to 20 JPG images into JPG to PDF to arrange them in order and compile them back into a single PDF.",
+          "Yes — convert all pages at once (downloaded in a ZIP) or switch to Custom range to export specific pages.",
       },
       {
-        question: "Why did my download come as a ZIP file instead of a JPG?",
-        answer:
-          "When you convert a single page (either a 1-page PDF or a Custom range of one page), the image downloads directly as a .jpg file. When two or more pages are converted, BestConvert packages all numbered JPGs into one convenient .zip file.",
+        question: "What is the file size limit?",
+        answer: "1 PDF per task, up to 25MB and 150 pages.",
       },
       {
-        question: "Can I convert only specific pages instead of the whole PDF?",
+        question: "Are my files private?",
         answer:
-          "Yes. Switch Pages from All pages to Custom range and enter page numbers or ranges separated by commas, such as 1, 3-5, 10.",
+          "Yes — your uploaded PDF is deleted right after the task, and the download expires automatically after about 1 hour.",
       },
       {
-        question: "Can I convert more than one PDF at the same time?",
-        answer:
-          "PDF to JPG converts one PDF per task so page numbering and custom ranges stay unambiguous. If you want to batch-convert pages from several PDFs at once, merge them first with Merge PDF.",
+        question: "Do I need an account?",
+        answer: "No — PDF to JPG is free in your browser with no account and no watermark.",
       },
     ],
     guideLink: {
@@ -357,34 +350,33 @@ export const toolContent: Record<string, ToolCopy> = {
     faqsHeading: "Frequently asked questions",
     faqs: [
       {
-        question: "Can I add a PNG, WebP, or HEIC image?",
+        question: "How to convert JPG to PDF free?",
         answer:
-          "No. This tool accepts genuine .jpg and .jpeg files only, verified from the file's binary header rather than just its filename extension. Convert PNG, WebP, or HEIC images to JPG first before uploading.",
+          "Upload 1 to 20 JPG or JPEG images, arrange their order, pick Fit image, A4, or Letter layout, click Create PDF, and download your file for free.",
       },
       {
-        question: "How many JPG images can I put in one PDF?",
+        question: "Can I convert multiple JPG images into one PDF?",
         answer:
-          "You can upload and reorder between 1 and 20 JPG or JPEG images in a single task (up to 25 MB per image and 100 MB total). For larger sets, create multiple PDFs and join them with Merge PDF.",
+          "Yes — upload between 1 and 20 JPG or JPEG images in one task, and each image becomes one page in the combined PDF.",
       },
       {
-        question: "What does Fit image mean compared to A4 or Letter?",
+        question: "Can I change the image order before creating the PDF?",
         answer:
-          "Fit image sizes each PDF page to match the exact proportions of its photo with no white borders. A4 and Letter place every photo centered onto a standard paper sheet, with your choice of Portrait or Landscape orientation and None, Small, or Medium margins.",
+          "Yes — drag images into the order you want on desktop, or use the Up and Down buttons on mobile, before clicking Create PDF.",
       },
       {
-        question: "Will vertical smartphone photos appear sideways in the PDF?",
+        question: "What is the file size limit?",
         answer:
-          "No. BestConvert automatically applies camera EXIF orientation metadata before placing each image, so upright phone photos stay upright. If a scan was saved sideways without EXIF data, fix that page afterward with Rotate PDF.",
+          "Up to 25MB per JPG image (1 to 20 images, 100MB total per task; BestConvert supports up to 150 pages per PDF).",
       },
       {
-        question: "Does JPG to PDF make scanned text selectable or searchable?",
+        question: "Are my files private?",
         answer:
-          "JPG to PDF places your pictures onto PDF pages without altering the image content. If you want selectable or searchable text on scanned pages, run the finished file through OCR PDF.",
+          "Yes — uploaded JPGs are deleted right after the task, and the download expires automatically after about 1 hour.",
       },
       {
-        question: "Are my uploaded photos kept on the server?",
-        answer:
-          "No. Uploaded images are removed as soon as the PDF is built, and the temporary download link is deleted automatically after about 1 hour.",
+        question: "Do I need an account?",
+        answer: "No — JPG to PDF is free in your browser with no account and no watermark.",
       },
     ],
     guideLink: {

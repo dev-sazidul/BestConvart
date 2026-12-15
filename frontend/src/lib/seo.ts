@@ -24,6 +24,15 @@ const ecosystemSameAs = [
   "https://bestdownloader.site",
 ];
 
+const organizationProfileSameAs = [
+  "https://www.crunchbase.com/organization/bestconvert",
+  "https://www.saashub.com/bestconvert-site-alternatives",
+  "https://www.producthunt.com/products/bestconvert",
+  "https://peerlist.io/futuregenai0/project/bestconvert",
+  "https://dev.to/futuresolutionai",
+  "https://medium.com/@futuregenai0",
+];
+
 function organizationNode(origin: string) {
   return {
     "@type": "Organization",
@@ -32,6 +41,22 @@ function organizationNode(origin: string) {
     logo: absolute(origin, "/og-image.png"),
     sameAs: ecosystemSameAs,
     parentOrganization: parentOrganizationNode,
+  };
+}
+
+function fullOrganizationNode(origin: string) {
+  return {
+    "@type": "Organization",
+    name: "BestConvert",
+    url: absolute(origin, "/"),
+    logo: absolute(origin, "/favicon.ico"),
+    description: "Free PDF Converter Online — 22 free PDF tools, no account required.",
+    foundingDate: "2026",
+    founder: { "@type": "Person", name: "Md Sazidul Islam" },
+    parentOrganization: parentOrganizationNode,
+    address: { "@type": "PostalAddress", addressLocality: "Dhaka", addressCountry: "BD" },
+    email: "contact@bestconvert.site",
+    sameAs: [...organizationProfileSameAs, ...ecosystemSameAs],
   };
 }
 
@@ -169,7 +194,7 @@ export function structuredData(head: PageHead, origin: string): unknown {
       "@context": "https://schema.org",
       "@graph": [
         { "@type": "WebSite", name: "BestConvert", url: origin, description: head.description },
-        org,
+        fullOrganizationNode(origin),
         faqNode(homeFaqs),
       ],
     };
@@ -292,7 +317,13 @@ export function structuredData(head: PageHead, origin: string): unknown {
   }
 
   if (head.path === "/about") {
-    return { "@context": "https://schema.org", ...page, "@type": "AboutPage" };
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        { ...page, "@type": "AboutPage" },
+        fullOrganizationNode(origin),
+      ],
+    };
   }
 
   if (head.path === "/tools" || head.path === "/convert-pdf") {
