@@ -1,5 +1,6 @@
 import { getAllBlogs, getBlogBySlug } from "@/lib/blogs";
 import { helpFaqs } from "@/lib/help-faq";
+import { homeFaqs } from "@/lib/home-faq";
 import { getToolCopy } from "@/lib/tool-content";
 import { availableTools, getTool } from "@/lib/tools";
 
@@ -169,6 +170,7 @@ export function structuredData(head: PageHead, origin: string): unknown {
       "@graph": [
         { "@type": "WebSite", name: "BestConvert", url: origin, description: head.description },
         org,
+        faqNode(homeFaqs),
       ],
     };
   }

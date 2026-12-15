@@ -3,6 +3,7 @@ import { AdSlot } from "@/components/ads/AdSlot";
 import { Link } from "@/components/ui/Link";
 import { ToolBrowser } from "@/components/tools/ToolBrowser";
 import { EcosystemTools } from "@/components/layout/EcosystemTools";
+import { homeFaqs } from "@/lib/home-faq";
 import { container, focusRing } from "@/lib/utils";
 
 const guides = [
@@ -38,7 +39,7 @@ export function HomePage() {
             Every PDF task, clearly done.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-muted sm:text-lg">
-            Merge, split, compress, edit, OCR, sign, protect, and convert documents without an account. Your files are processed for the task and then deleted.
+            BestConvert is a free online PDF converter with 22 tools to merge, split, compress and convert PDF files. No account or installation is required.
           </p>
           <ul className="mx-auto mt-8 flex max-w-3xl flex-col items-center justify-center gap-3 text-sm text-ink sm:flex-row sm:gap-8">
             <li className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" /> Files deleted automatically</li>
@@ -116,6 +117,20 @@ export function HomePage() {
 
         <div className="mt-14 max-w-4xl mx-auto">
           <EcosystemTools />
+        </div>
+
+        <div className="mx-auto mt-14 max-w-3xl">
+          <h2 className="text-2xl font-semibold tracking-tight text-ink">
+            Frequently Asked Questions
+          </h2>
+          <div className="mt-6 space-y-4">
+            {homeFaqs.map((faq) => (
+              <div key={faq.question} className="rounded-2xl border border-line bg-white p-5">
+                <h3 className="text-base font-semibold text-ink">{faq.question}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>
