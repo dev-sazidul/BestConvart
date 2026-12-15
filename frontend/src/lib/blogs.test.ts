@@ -6,10 +6,10 @@ import { statusForPath, structuredData } from "@/lib/seo";
 import { getTool } from "@/lib/tools";
 
 describe("SEO blogs", () => {
-  it("has all 10 comprehensive blog posts", () => {
+  it("has all 12 comprehensive blog posts", () => {
     const all = getAllBlogs();
-    expect(all).toHaveLength(10);
-    expect(new Set(all.map((b) => b.slug)).size).toBe(10);
+    expect(all).toHaveLength(12);
+    expect(new Set(all.map((b) => b.slug)).size).toBe(12);
   });
 
   it("ensures every blog post has 700+ words", () => {
@@ -21,6 +21,7 @@ describe("SEO blogs", () => {
           s.heading,
           ...s.paragraphs,
           ...(s.bulletPoints || []),
+          ...(s.table ? [...s.table.headers, ...s.table.rows.flat()] : []),
           s.tip || "",
         ]),
         ...blog.faqs.flatMap((f) => [f.question, f.answer]),
@@ -53,7 +54,12 @@ describe("SEO blogs", () => {
           expect(fs.existsSync(figFile), `Missing figure file ${figFile}`).toBe(true);
         }
 
-        const texts = [...section.paragraphs, ...(section.bulletPoints || []), section.tip || ""];
+        const texts = [
+          ...section.paragraphs,
+          ...(section.bulletPoints || []),
+          ...(section.table ? section.table.rows.flat() : []),
+          section.tip || "",
+        ];
         for (const text of texts) {
           for (const match of text.matchAll(linkRegex)) {
             const url = match[2];

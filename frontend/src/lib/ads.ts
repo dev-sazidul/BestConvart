@@ -14,9 +14,14 @@ const STATIC_AD_PATHS = [
   "/privacy",
   "/terms",
   "/blog",
+  "/bestconvert-vs-smallpdf",
+  "/bestconvert-vs-ilovepdf",
+  "/bestconvert-vs-sejda",
 ] as const;
 
 const INDEXABLE_BLOG_SLUGS = [
+  "how-to-merge-pdf-online-free-without-watermark",
+  "best-free-pdf-converter-online-no-account",
   "compress-pdf-under-100kb-200kb",
   "convert-pdf-tables-to-excel-cleanly",
   "pdf-vs-pdfa-long-term-archiving-guide",

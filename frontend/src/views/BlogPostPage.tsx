@@ -156,6 +156,36 @@ export function BlogPostPage({ post }: { post: BlogPost }) {
                 </figure>
               )}
 
+              {section.table && (
+                <div className="my-6 overflow-x-auto rounded-2xl border border-line bg-white">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-line bg-surface/60">
+                        {section.table.headers.map((header) => (
+                          <th key={header} scope="col" className="px-4 py-3 font-semibold text-ink">
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {section.table.rows.map((row, rIdx) => (
+                        <tr key={rIdx} className="align-top">
+                          {row.map((cell, cIdx) => (
+                            <td
+                              key={cIdx}
+                              className={`px-4 py-3 leading-6 ${cIdx === 0 ? "font-semibold text-ink whitespace-nowrap" : "text-muted"}`}
+                            >
+                              {renderMarkdownText(cell)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               {section.bulletPoints && section.bulletPoints.length > 0 && (
                 <ul className="mt-3 space-y-2 rounded-2xl bg-muted/5 p-4 border border-line/60">
                   {section.bulletPoints.map((point, ptIdx) => (
