@@ -13,11 +13,12 @@ export function PrivacySettingsButton({
   variant = "footer",
   label,
 }: PrivacySettingsButtonProps) {
-  const [available, setAvailable] = useState(false);
+  const [available, setAvailable] = useState(variant === "footer");
 
   useEffect(() => {
+    if (variant === "footer") return;
     return subscribeGoogleCmpReady(() => setAvailable(true));
-  }, []);
+  }, [variant]);
 
   if (!available) return null;
 

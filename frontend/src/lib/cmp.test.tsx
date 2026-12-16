@@ -97,8 +97,8 @@ describe("Google AdSense Privacy & Messaging CMP integration", () => {
     expect(showRevocation).not.toHaveBeenCalled();
   });
 
-  it("hides PrivacySettingsButton when CMP is inactive and renders working footer & inline buttons when active", async () => {
-    // 1. Inactive CMP: renders null (zero dead buttons or layout shifts)
+  it("renders footer PrivacySettingsButton visibly and invokes googlefc.showRevocationMessage via callbackQueue", async () => {
+    // 1. Footer variant is always visible in the footer
     await act(async () => {
       root.render(
         <ul>
@@ -106,11 +106,11 @@ describe("Google AdSense Privacy & Messaging CMP integration", () => {
         </ul>,
       );
     });
-    expect(container.querySelector("button")).toBeNull();
+    const footerBtn = container.querySelector("li > button");
+    expect(footerBtn?.textContent).toBe("Privacy & cookie settings");
 
-    // 2. Google CMP becomes ready via hydrated callbackQueue
+    // 2. When Google CMP is loaded with hydrated callbackQueue, clicking queues showRevocationMessage
     const showRevocation = vi.fn();
-    const queued = (window.googlefc!.callbackQueue as Array<{ CONSENT_DATA_READY?: () => void }>)[0];
     const pushedAfterHydration: unknown[] = [];
     window.googlefc = {
       showRevocationMessage: showRevocation,
@@ -122,18 +122,11 @@ describe("Google AdSense Privacy & Messaging CMP integration", () => {
     };
 
     await act(async () => {
-      queued.CONSENT_DATA_READY?.();
-    });
-
-    const footerBtn = container.querySelector("li > button");
-    expect(footerBtn?.textContent).toBe("Privacy & cookie settings");
-
-    await act(async () => {
       footerBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(pushedAfterHydration).toEqual([showRevocation]);
 
-    // 3. Inline variant (used on PrivacyPage) when CMP is already active
+    // 3. Inline variant (used on PrivacyPage) when CMP is active
     pushedAfterHydration.length = 0;
     await act(async () => {
       root.render(<PrivacySettingsButton variant="inline" />);
@@ -147,9 +140,14 @@ describe("Google AdSense Privacy & Messaging CMP integration", () => {
     expect(pushedAfterHydration).toEqual([showRevocation]);
   });
 
-  it("preserves AdSense publisher ID, GA4, Clarity, and avoids invented global consent denials in RootLayout", () => {
+  it("loads Funding Choices CMP before AdSense in RootLayout and preserves GA4 and Clarity", () => {
     const layoutSource = readFileSync(path.resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
-    expect(layoutSource).toContain('id="convarter-adsense"');
+    const fcIndex = layoutSource.indexOf("https://fundingchoicesmessages.google.com/i/pub-5871594289590523?ers=1");
+    const signalIndex = layoutSource.indexOf("signalGooglefcPresent");
+    const adsenseIndex = layoutSource.indexOf('id="convarter-adsense"');
+    expect(fcIndex).toBeGreaterThan(-1);
+    expect(signalIndex).toBeGreaterThan(fcIndex);
+    expect(adsenseIndex).toBeGreaterThan(signalIndex);
     expect(layoutSource).toContain("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=");
     expect(layoutSource).toContain("GA_MEASUREMENT_ID");
     expect(layoutSource).toContain("CLARITY_PROJECT_ID");
