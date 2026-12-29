@@ -25,6 +25,22 @@ export function Footer() {
               A Product of FutureSolutionAI &rarr;
             </a>
           </div>
+          <div className="mt-4">
+            <a
+              href="https://kittylaunch.com/p/bestconvert?utm_source=badge"
+              target="_blank"
+              rel="noopener"
+              className={`inline-block ${focusRing} rounded-full`}
+            >
+              <img
+                src="https://kittylaunch.com/api/public/badges/launch_badge.svg?style=pill&theme=light"
+                width={296}
+                alt="BestConvert, Verified by KittyLaunch"
+                data-kittylaunch-badge="1"
+                className="h-auto max-w-full"
+              />
+            </a>
+          </div>
         </div>
         <div className="lg:col-span-2">
           <h2 className="text-sm font-semibold text-ink">Tools</h2>
